@@ -115,6 +115,35 @@ Steps 4–6 move nothing and send nothing. Step 9 is the first code that could p
 - The adapter is the only piece that can lose money. It is the most guarded: its own file, its own review, limits enforced twice (in the adapter and by the small balance), and a kill switch the owner holds outside the code (revoking the agent).
 - Throughout, the evidence gate decides **whether** to trade. This architecture only decides **how**.
 
+## 6. Money flow: the Fomo wallet (Solana) is the treasury (owner's choice, 28 Nov 2026)
+
+The owner's **Fomo wallet** (its Solana address, the one linked read-only today) is the **main wallet**: every deposit starts there and every withdrawal ends there. The dedicated Hyperliquid account is a small trading box between the two.
+
+```
+ OWNER'S FOMO WALLET, Solana (main wallet)               Metyu: read-only (address only, no key)
+        │  ① deposit: the owner, by hand, from the wallet app
+        │     USDC → bridge (e.g. Fomo's deposit, or Hyperliquid's own deposit path) → Hyperliquid
+        ▼
+ DEDICATED HYPERLIQUID ACCOUNT (≤ $100 + buffer)         Metyu: one trade-only, expiring agent
+        │  ② trading: only the order adapter (step 9), within LIVE_LIMITS
+        │  ③ withdrawal: the owner, by hand; the agent CANNOT withdraw
+        ▼
+ OWNER'S FOMO WALLET (Solana)
+```
+
+**Rules**
+1. **Money moves only by the owner's hand.** Metyu holds no key that can move funds: the Fomo wallet is read by its Solana address only, and the Hyperliquid agent can trade but not withdraw. There is no deposit, withdrawal or bridge code in Metyu, and none is added; the preflight treats any as an order-path violation.
+2. **A small box.** The dedicated account holds at most $100 plus a small buffer for fees (stage 1). The owner tops it up only while it is below that, never above.
+3. **Profits go home.** When the account is above $100 + buffer, the board says how much could go back ("above the cap: $X"), and the owner withdraws it to the Solana wallet. Metyu never sends.
+4. **No addresses from Metyu.** The board never shows a "send to" address: the owner copies deposit and withdrawal addresses only from the wallet or exchange app itself (anti-phishing). Only counts are public, as today.
+5. **Bridges are the owner's choice and risk.** Sending USDC to the wrong network loses it. Test with a small amount first; Hyperliquid's minimum deposit applies.
+
+**What Metyu adds (read-only, compute only; built with step 8, when the account exists)**
+- A **funding ledger** read from Hyperliquid's public `/info` (deposits and withdrawals of the dedicated account), sealed like today's account detail.
+- **Real P&L = equity − net deposits**, next to the paper and shadow R, so a deposit never reads as profit.
+- The **"above the cap"** amount for rule 3, and a warning if the account holds more than the cap.
+- Metyu reads the Solana wallet as today: balance in the sealed box, open token approvals as a public count.
+
 # Part B: the Polymarket agent (parked alternative, 26 Nov 2026)
 
 Status: **design only, parked**: kept in case Polymarket ever becomes the better choice, for example if its gate opens first. Same hard rules: no order code until the Polymarket agent's own six conditions are met **and** the owner approves separately; the first limits are `LIVE_LIMITS` ($25 per order, $100 open, $50 a day, no leverage).
