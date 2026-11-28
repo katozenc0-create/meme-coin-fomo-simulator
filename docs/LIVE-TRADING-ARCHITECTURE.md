@@ -115,12 +115,12 @@ Steps 4–6 move nothing and send nothing. Step 9 is the first code that could p
 - The adapter is the only piece that can lose money. It is the most guarded: its own file, its own review, limits enforced twice (in the adapter and by the small balance), and a kill switch the owner holds outside the code (revoking the agent).
 - Throughout, the evidence gate decides **whether** to trade. This architecture only decides **how**.
 
-## 6. Money flow: the Solana wallet is the treasury (owner's choice, 28 Nov 2026)
+## 6. Money flow: the Fomo wallet (Solana) is the treasury (owner's choice, 28 Nov 2026)
 
-The owner's **Solana wallet** (the one linked read-only today) is the **main wallet**: every deposit starts there and every withdrawal ends there. The dedicated Hyperliquid account is a small trading box between the two.
+The owner's **Fomo wallet** (its Solana address, the one linked read-only today) is the **main wallet**: every deposit starts there and every withdrawal ends there. The dedicated Hyperliquid account is a small trading box between the two.
 
 ```
- OWNER'S SOLANA WALLET (main wallet, treasury)           Metyu: read-only (address only, no key)
+ OWNER'S FOMO WALLET, Solana (main wallet)               Metyu: read-only (address only, no key)
         │  ① deposit: the owner, by hand, from the wallet app
         │     USDC → bridge (e.g. Fomo's deposit, or Hyperliquid's own deposit path) → Hyperliquid
         ▼
@@ -128,11 +128,11 @@ The owner's **Solana wallet** (the one linked read-only today) is the **main wal
         │  ② trading: only the order adapter (step 9), within LIVE_LIMITS
         │  ③ withdrawal: the owner, by hand; the agent CANNOT withdraw
         ▼
- OWNER'S SOLANA WALLET
+ OWNER'S FOMO WALLET (Solana)
 ```
 
 **Rules**
-1. **Money moves only by the owner's hand.** Metyu holds no key that can move funds: the Solana wallet is read by address only, and the Hyperliquid agent can trade but not withdraw. There is no deposit, withdrawal or bridge code in Metyu, and none is added; the preflight treats any as an order-path violation.
+1. **Money moves only by the owner's hand.** Metyu holds no key that can move funds: the Fomo wallet is read by its Solana address only, and the Hyperliquid agent can trade but not withdraw. There is no deposit, withdrawal or bridge code in Metyu, and none is added; the preflight treats any as an order-path violation.
 2. **A small box.** The dedicated account holds at most $100 plus a small buffer for fees (stage 1). The owner tops it up only while it is below that, never above.
 3. **Profits go home.** When the account is above $100 + buffer, the board says how much could go back ("above the cap: $X"), and the owner withdraws it to the Solana wallet. Metyu never sends.
 4. **No addresses from Metyu.** The board never shows a "send to" address: the owner copies deposit and withdrawal addresses only from the wallet or exchange app itself (anti-phishing). Only counts are public, as today.

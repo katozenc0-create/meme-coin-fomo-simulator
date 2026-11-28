@@ -2,7 +2,8 @@
 
 ## 2.19.1: money flow design
 
-- `docs/LIVE-TRADING-ARCHITECTURE.md` §6: the owner's Solana wallet is the main wallet (treasury). Deposits go from it to the dedicated Hyperliquid account and withdrawals come back to it, **only by the owner's hand**. Metyu holds no key that can move funds, and no deposit, withdrawal or bridge code is added. Design only; the read-only funding ledger (real P&L net of deposits, the amount above the $100 cap) is built with step 8.
+- `docs/LIVE-TRADING-ARCHITECTURE.md` §6: the owner's Fomo wallet (its Solana address) is the main wallet (treasury). Deposits go from it to the dedicated Hyperliquid account and withdrawals come back to it, **only by the owner's hand**. Metyu holds no key that can move funds, and no deposit, withdrawal or bridge code is added. Design only; the read-only funding ledger (real P&L net of deposits, the amount above the $100 cap) is built with step 8.
+- Board: the real wallet line and panel are labelled **Main wallet · Fomo (Solana)**.
 
 ## 2.19.0: the owner's approval record (step 6)
 
