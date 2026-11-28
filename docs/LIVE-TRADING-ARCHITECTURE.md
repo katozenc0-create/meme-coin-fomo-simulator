@@ -96,9 +96,9 @@ Larger limits, and any leverage, only with the owner's new, explicit approval af
 | 5 | Board: an "Orders that would be sent" panel from the tickets | Claude | step 4 |
 | 6 | A checkable approval record that expires: the repository variable `METYU_LIVE_APPROVED` = `2026-11-27..2026-12-27 25/100/50/1x hyperliquid` (at most 31 days, limits equal to `LIVE_LIMITS`; checked by `liveApproval`) | Claude (built) + owner (sets the variable) | step 4 |
 | 7 | **Wait** for a gate to open and 6/6 | the data | time |
-| 8 | Dedicated Hyperliquid account, funded ≤ $100, one trade-only agent | owner | step 7 |
+| 8 | Dedicated Hyperliquid account, funded ≤ $100 from the Fomo wallet, one trade-only agent; Claude builds the read-only funding ledger and chain verifier (§6, §7) | owner + Claude | step 7 |
 | 9 | `order-adapter.js` + the preflight exception + tests against a mock exchange | Claude | steps 7, 8 and the owner's approval |
-| 10 | Deploy on the host; the first real order at $25 | owner + Claude | step 9 |
+| 10 | Deploy on the host; the first real order at $25, only after the chain verifier passes on the funded account (§7) | owner + Claude | step 9 |
 
 Steps 4–6 move nothing and send nothing. Step 9 is the first code that could place an order, and it waits for 6/6 and the owner's separate approval.
 
@@ -143,6 +143,41 @@ The owner's **Fomo wallet** (its Solana address, the one linked read-only today)
 - **Real P&L = equity − net deposits**, next to the paper and shadow R, so a deposit never reads as profit.
 - The **"above the cap"** amount for rule 3, and a warning if the account holds more than the cap.
 - Metyu reads the Solana wallet as today: balance in the sealed box, open token approvals as a public count.
+
+## 7. Chain verification: Metyu's record must equal the chain (owner's requirement, 28 Nov 2026)
+
+The real-money record is trusted only when the chain confirms it. Metyu's own ledger (tickets, orders, the adapter's audit log) is **checked every tick** against the chain and the venue. The chain wins: Metyu never "corrects" the chain to match itself.
+
+**Three sources, one record**
+| Source | What it proves | How Metyu reads it (read-only) |
+|---|---|---|
+| **Hyperliquid L1** (the venue is its own chain) | every fill, fee, funding payment, deposit and withdrawal of the dedicated account; its equity and positions | public `/info`: `userFills`, `userFunding`, `userNonFundingLedgerUpdates`, `clearinghouseState` |
+| **Solana** (the Fomo wallet) | that a deposit left the main wallet, and that a withdrawal arrived back | public Solana RPC: the wallet's signatures and transfers, by address only |
+| **The bridge** (Arbitrum USDC, if used) | the hop between the two | public Arbitrum RPC or explorer, by transaction hash |
+
+**What is checked, every tick (the adapter stops on any mismatch)**
+1. **Every order has a fill on chain, and every fill has an order.** Each Metyu order carries a deterministic client order id; the fill on Hyperliquid must carry the same id, side, coin and size, at a price within the ticket's limit. A fill without a Metyu order (someone else traded the account) or an order without a fill is a mismatch.
+2. **The money identity holds:**
+   `equity now = net deposits + realized P&L − fees ± funding + unrealized P&L`,
+   every term summed from the chain records, compared with `clearinghouseState`. Tolerance: $0.01.
+3. **Metyu's P&L equals the chain's P&L.** Metyu's per-trade P&L (from its own fills) must equal the chain's realized P&L for the same fills, to the cent; R is then computed from the chain's numbers.
+4. **Every deposit has a source, every withdrawal a destination.** A deposit to the dedicated account must match an outgoing transfer from the Fomo wallet (amount and time, through the bridge). A withdrawal must arrive in the Fomo wallet within 24 hours. An unmatched one is flagged.
+5. **Positions agree.** Metyu's open positions equal the chain's, coin by coin and side by side.
+
+**What happens on a mismatch**
+- New orders stop at once (the adapter's kill rule); open positions keep their reduce-only stops on the exchange.
+- The board shows a red banner: "chain mismatch: <which check>", and the daily report lists it.
+- The owner decides; nothing resumes by itself.
+
+**What the board shows (public: counts and ticks only; details sealed)**
+- "**Chain-verified** ✓ <time> · N fills matched · difference $0.00", or the red banner.
+- Real P&L **from the chain** (net of deposits), next to the paper and shadow R.
+- Transaction hashes, amounts and addresses stay in the sealed box, readable only with the owner's passphrase.
+
+**When it is built**
+- The **verifier** reads public data only and computes. It is built **with step 8**, when the dedicated account exists. It can be tested earlier against recorded chain answers (fixtures) and the existing read-only Fomo perps link, sending nothing.
+- **Step 10 (the first real order) does not start until the verifier has passed on the funded, empty account**: deposit matched to the Fomo wallet, identity holding at $0.00.
+- Stage 2 requires zero mismatches over its 30+ real trades.
 
 # Part B: the Polymarket agent (parked alternative, 26 Nov 2026)
 

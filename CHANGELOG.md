@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.19.2: chain verification design
+
+- `docs/LIVE-TRADING-ARCHITECTURE.md` §7: the real-money record must equal the chain. Every tick:
+  - every order has a matching fill on Hyperliquid's chain, and every fill has an order;
+  - equity equals net deposits + realized P&L − fees ± funding + unrealized P&L, to the cent;
+  - Metyu's P&L equals the chain's;
+  - every deposit is matched to the Fomo wallet on Solana, and every withdrawal arrives back there;
+  - positions agree.
+- On any mismatch, new orders stop, the board shows a red banner, and only the owner can resume.
+- Design only. The read-only verifier is built with step 8, and the first real order waits until it passes on the funded account.
+
 ## 2.19.1: money flow design
 
 - `docs/LIVE-TRADING-ARCHITECTURE.md` §6: the owner's Fomo wallet (its Solana address) is the main wallet (treasury). Deposits go from it to the dedicated Hyperliquid account and withdrawals come back to it, **only by the owner's hand**. Metyu holds no key that can move funds, and no deposit, withdrawal or bridge code is added. Design only; the read-only funding ledger (real P&L net of deposits, the amount above the $100 cap) is built with step 8.
