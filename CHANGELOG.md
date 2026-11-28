@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.19.1: money flow design
+
+- `docs/LIVE-TRADING-ARCHITECTURE.md` §6: the owner's Solana wallet is the main wallet (treasury). Deposits go from it to the dedicated Hyperliquid account and withdrawals come back to it, **only by the owner's hand**. Metyu holds no key that can move funds, and no deposit, withdrawal or bridge code is added. Design only; the read-only funding ledger (real P&L net of deposits, the amount above the $100 cap) is built with step 8.
+
 ## 2.19.0: the owner's approval record (step 6)
 
 - Step 6 of the real-money path: a **checkable approval record that expires**. It is the repository variable `METYU_LIVE_APPROVED`, which only the owner can set (Settings → Secrets and variables → Actions → Variables); a chat message never counts. Format: `2026-11-27..2026-12-27 25/100/50/1x hyperliquid`.
