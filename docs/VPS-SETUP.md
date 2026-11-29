@@ -25,6 +25,20 @@ GitHub → Settings → Developer settings → **Fine-grained tokens** → Gener
 The token goes **only** into `/etc/metyu/secrets.env` on the server. It never goes into chat, the repository or the board.
 
 ## 3. Install (owner, on the server, as root)
+**One line** (for example in DigitalOcean's **Web Console**):
+```bash
+curl -fsSL https://raw.githubusercontent.com/katozenc0-create/meme-coin-fomo-simulator/main/deploy/install-vps.sh | bash
+```
+`deploy/install-vps.sh` does everything below:
+- installs the packages, Node 22 and the firewall;
+- clones the code and creates the `metyu` user;
+- asks for the settings: they are typed hidden and stored in `/etc/metyu/secrets.env`, mode 600;
+- checks the token;
+- starts the service.
+
+Run it again to update the code. Add `-s -- --secrets` after `bash` to change the settings.
+
+The same, by hand:
 ```bash
 apt-get update && apt-get -y upgrade && apt-get install -y git curl ufw unattended-upgrades
 ufw allow OpenSSH && ufw --force enable

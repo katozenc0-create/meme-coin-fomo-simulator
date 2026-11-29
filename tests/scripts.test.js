@@ -258,3 +258,15 @@ test('realtime.sh runs the same crypto settings as the GitHub workflow and keeps
   assert.match(script, /METYU_LIVE_APPROVED="\$approval_var"/, 'the approval record comes from the repository variable');
   assert.match(script, /HYPERLIQUID_ADDRESS GH_TOKEN/, 'the ticks never get the account settings or the token');
 });
+
+test('install-vps.sh: one line on a fresh server; settings typed hidden, stored 600, the token never printed', () => {
+  const file = path.join(ROOT, 'deploy/install-vps.sh');
+  assert.equal(spawnSync('bash', ['-n', file]).status, 0, 'parses');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /read -r -s -p "\$1: " value < \/dev\/tty/, 'typed without echo, from the terminal (stdin is the script)');
+  assert.match(text, /chmod 600 "\$SECRETS"/);
+  assert.match(text, /umask 077/);
+  assert.ok(!/echo[^\n]*\$token/.test(text.replace(/echo "GH_TOKEN=\$\(quote "\$token"\)"/, '')), 'the token is only written to the settings file');
+  assert.match(text, /Never type a seed phrase or a private key/);
+  assert.match(text, /scripts\/repo-vars\.js/, 'the token is checked before it is saved');
+});
