@@ -13,7 +13,7 @@ Claude runs this once a day, unattended. The aim is a Metyu that stays healthy a
    - `node scripts/daily-report.js /tmp/metyu-state`
    - `node scripts/watchdog.js /tmp/metyu-state`
    - `node scripts/preflight-live.js /tmp/metyu-state` (real-money preflight: exit 1 means order code, a secret or a sent shadow order appeared; fix that first)
-3. Check the scheduler: in the last 24 h, the `autopilot` workflow should have about 96 successful runs (one every 15 minutes). Fewer means cron-job.org or its token has a problem. Tell the owner; the owner fixes it.
+3. Check the scheduler. While GitHub runs the ticks, the `autopilot` workflow should have at least about 96 successful runs in the last 24 h (one every 5–15 minutes, as cron-job.org is set). Fewer means cron-job.org or its token has a problem. Once the repository variable `METYU_RUNNER=external` is set, the VPS runs the ticks (docs/VPS-SETUP.md): then the workflow is skipped, and the check is that `exchange-status.json` is under 5 minutes old. A stale board means the server or its token has a problem. Tell the owner; the owner fixes it.
 
 ## 2. Fix (only when something is wrong)
 Fix things in this order:
