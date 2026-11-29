@@ -223,3 +223,38 @@ test('funding carry research: funding accrues while held, every week counts, cos
   assert.ok(s.ci[0] <= s.ci95[0] && s.ci[1] >= s.ci95[1], 'the corrected interval is wider');
   assert.ok(Math.abs(C.ROUND_TRIP - .0059) < 1e-12, 'a full round trip costs 0.59% of notional');
 });
+
+// ---------- the phone controls for an always-on machine ----------
+const repoVars = require('../scripts/repo-vars.js');
+test('repo-vars: only the known variables with safe values reach the real-time runner', async () => {
+  const answer = { variables: [
+    { name: 'METYU_PAUSE', value: 'true' },
+    { name: 'METYU_LIVE_APPROVED', value: '2026-11-27..2026-12-27 25/100/50/1x hyperliquid' },
+    { name: 'METYU_RUNNER', value: 'external' },
+    { name: 'METYU_RESET_HALT', value: '$(rm -rf /)' },
+    { name: 'SOMETHING_ELSE', value: 'x' }
+  ] };
+  assert.deepEqual(repoVars.pickVariables(answer), { METYU_PAUSE: 'true', METYU_LIVE_APPROVED: '2026-11-27..2026-12-27 25/100/50/1x hyperliquid', METYU_RUNNER: 'external' }, 'an unknown name or a value with shell characters is dropped');
+  assert.throws(() => repoVars.pickVariables({}), /unexpected GitHub answer/);
+  let asked;
+  const fetchImpl = async (url, init) => { asked = { url, auth: init.headers.Authorization }; return { ok: true, json: async () => answer }; };
+  const vars = await repoVars.readRepoVariables({ repo: 'someone/metyu', token: 't0k', fetchImpl });
+  assert.equal(asked.url, 'https://api.github.com/repos/someone/metyu/actions/variables?per_page=30');
+  assert.equal(asked.auth, 'Bearer t0k');
+  assert.equal(vars.METYU_RUNNER, 'external');
+  await assert.rejects(repoVars.readRepoVariables({ repo: 'someone/metyu', token: 't0k', fetchImpl: async () => ({ ok: false, status: 403 }) }), /Variables: read-only/);
+  await assert.rejects(repoVars.readRepoVariables({ repo: 'bad repo', token: 't0k', fetchImpl }), /GITHUB_REPOSITORY/);
+  await assert.rejects(repoVars.readRepoVariables({ repo: 'someone/metyu', token: '', fetchImpl }), /GH_TOKEN/);
+});
+
+test('realtime.sh runs the same crypto settings as the GitHub workflow and keeps one writer', () => {
+  const script = fs.readFileSync(path.join(ROOT, 'scripts/realtime.sh'), 'utf8');
+  const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/autopilot.yml'), 'utf8');
+  for (const flag of ['--train-bars 17520', '--retrain 12', '--stress-days 7', '--exec-probes 4', '--venue hyperliquid']) {
+    assert.ok(workflow.includes(flag), `workflow: ${flag}`);
+    assert.ok(script.includes(flag), `realtime.sh: ${flag}`);
+  }
+  assert.match(script, /METYU_RUNNER=external/);
+  assert.match(script, /METYU_LIVE_APPROVED="\$approval_var"/, 'the approval record comes from the repository variable');
+  assert.match(script, /HYPERLIQUID_ADDRESS GH_TOKEN/, 'the ticks never get the account settings or the token');
+});

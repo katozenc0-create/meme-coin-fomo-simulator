@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.20.0: the real-time runner catches up (VPS)
+
+- `scripts/realtime.sh` now runs the crypto tick with **the same settings as the GitHub workflow**: Hyperliquid prices, 2 years of training data, retraining every 12 h, the weekly history test and strategy lab, and 4 order-book probes a tick. Before, it ran the old defaults.
+- **The phone controls work on the server.** `scripts/repo-vars.js` reads `METYU_PAUSE`, `METYU_LIVE_APPROVED`, `METYU_RESET_HALT` and `METYU_RUNNER` from the repository variables every 5 minutes. Only those names are read, and only values with safe characters are kept. Deleting the approval variable withdraws the approval on the server too.
+- **One writer.** The runner waits until `METYU_RUNNER=external` is set, gives a running GitHub tick 5 minutes to finish, then takes the published state. It stops when the variable is removed.
+- The ticks never see the account settings (`HYPERLIQUID_ADDRESS` added to the list kept from them).
+- `docs/VPS-SETUP.md`: the steps for the owner's Hetzner server. The token is fine-grained: this repository only, with Contents read-write and Variables read-only. Secrets stay in `/etc/metyu/secrets.env`.
+
 ## 2.19.2: chain verification design
 
 - `docs/LIVE-TRADING-ARCHITECTURE.md` §7: the real-money record must equal the chain. Every tick:
