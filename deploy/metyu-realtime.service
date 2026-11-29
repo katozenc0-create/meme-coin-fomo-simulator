@@ -35,6 +35,9 @@ ReadWritePaths=/opt/meme-coin-fomo-simulator/data
 CapabilityBoundingSet=
 AmbientCapabilities=
 UMask=0077
+# The cloud metadata service can hold the Droplet's user data (which may carry the install settings):
+# the agent never needs it.
+IPAddressDeny=169.254.169.254/32
 
 [Install]
 WantedBy=multi-user.target

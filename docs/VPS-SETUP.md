@@ -36,6 +36,22 @@ curl -fsSL https://raw.githubusercontent.com/katozenc0-create/meme-coin-fomo-sim
 - checks the token;
 - starts the service.
 
+**No terminal at all (phone):** when creating the DigitalOcean Droplet, open **Advanced options → Add initialization scripts (User data)** and paste:
+```bash
+#!/bin/bash
+export METYU_GH_TOKEN="<the token>"
+export METYU_SOLANA_ADDRESS="<the Fomo wallet's public Solana address>"
+export METYU_PERPS_ADDRESS="<the Fomo perps public address, 0x...>"
+export METYU_PASSPHRASE="<the board passphrase>"
+curl -fsSL https://raw.githubusercontent.com/katozenc0-create/meme-coin-fomo-simulator/main/deploy/install-vps.sh | bash
+```
+The Droplet installs itself in a few minutes. The log is in `/var/log/cloud-init-output.log`, and it never shows the token.
+
+The user data stays in DigitalOcean's metadata for that Droplet, so treat it like the token itself:
+- the service is blocked from the metadata address (`IPAddressDeny`);
+- the token is limited to this repository;
+- the token expires.
+
 Run it again to update the code. Add `-s -- --secrets` after `bash` to change the settings.
 
 The same, by hand:
