@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.20.1: one-line VPS install
+
+- `deploy/install-vps.sh` sets up the real-time runner on a fresh Ubuntu 24.04 server with one `curl … | bash` line, for example from DigitalOcean's Web Console. It installs:
+  - packages, Node 22 and a firewall (SSH only);
+  - the code in `/opt`.
+- It asks for the settings and starts the hardened service.
+  - Settings are typed hidden and stored only in `/etc/metyu/secrets.env`, mode 600.
+  - The GitHub token is checked before it is saved.
+  - It never asks for a seed phrase or a private key.
+
 ## 2.20.0: the real-time runner catches up (VPS)
 
 - `scripts/realtime.sh` now runs the crypto tick with **the same settings as the GitHub workflow**: Hyperliquid prices, 2 years of training data, retraining every 12 h, the weekly history test and strategy lab, and 4 order-book probes a tick. Before, it ran the old defaults.
