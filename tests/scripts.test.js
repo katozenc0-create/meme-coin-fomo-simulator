@@ -269,4 +269,7 @@ test('install-vps.sh: one line on a fresh server; settings typed hidden, stored 
   assert.ok(!/echo[^\n]*\$token/.test(text.replace(/echo "GH_TOKEN=\$\(quote "\$token"\)"/, '')), 'the token is only written to the settings file');
   assert.match(text, /Never type a seed phrase or a private key/);
   assert.match(text, /scripts\/repo-vars\.js/, 'the token is checked before it is saved');
+  assert.match(text, /if \[ -n "\$\{METYU_GH_TOKEN:-\}" \]; then/, 'unattended mode for DigitalOcean user data (no terminal)');
+  assert.match(text, /unset token solana perps passphrase METYU_GH_TOKEN/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'deploy/metyu-realtime.service'), 'utf8'), /^IPAddressDeny=169\.254\.169\.254\/32$/m, 'the agent cannot read the cloud metadata (user data)');
 });

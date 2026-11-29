@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.20.2: install from the phone (DigitalOcean user data)
+
+- `deploy/install-vps.sh` also runs **unattended**: with `METYU_GH_TOKEN` (and optionally `METYU_SOLANA_ADDRESS`, `METYU_PERPS_ADDRESS`, `METYU_PASSPHRASE`) in the environment it asks nothing. A Droplet's "User data" box, a normal web form where pasting works on a phone, can install everything with no terminal typing. The token is still checked before it is saved, and the variables are unset afterwards.
+- The service cannot reach the cloud metadata address (`IPAddressDeny=169.254.169.254/32`), where the user data stays.
+
 ## 2.20.1: one-line VPS install
 
 - `deploy/install-vps.sh` sets up the real-time runner on a fresh Ubuntu 24.04 server with one `curl … | bash` line, for example from DigitalOcean's Web Console. It installs:
