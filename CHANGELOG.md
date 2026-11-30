@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.21.2: a forgiving installer for Termius
+
+Lessons from the owner's first Termius install (30 Nov 2026):
+- **A wrong paste is caught.** A paste that does not start with `github_pat_` or `ghp_` gets a plain message before GitHub is asked.
+- **Three tries.** The installer no longer exits on a refused token; it asks again, up to three times.
+- **The rest of a refused block is discarded.** The address, empty line and passphrase never reach the shell, where they would have run as commands and stayed in its history.
+- **`metyu` comes first.** The command is installed with the code, before the settings, so `metyu ayar` exists even when the settings step fails.
+- **Clearer errors.** `repo-vars.js` explains HTTP 401: the token is wrong, expired or deleted.
+
 ## 2.21.1: `metyu` commands for the phone (Termius)
 
 - The owner runs the server from Termius on an iPhone, so the installer now adds a short command, `/usr/local/bin/metyu`:
