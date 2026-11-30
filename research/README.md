@@ -109,6 +109,18 @@ No gate opened. The EMA cross is the first new family that holds near zero on th
 
 On the episodes, taking profit earlier always hurt. Letting winners run was better or equal in every kind of market.
 
+**A fixed $20 take-profit (owner's idea, 30 Nov 2026): rejected.** The learning book risks about $26 per trade, so $20 is about 0.75R. The study was rerun on the same episodes and entries, with today's trained parameters:
+
+| Exit rule | Crash | Bear | Bull | Range | All |
+|---|---|---|---|---|---|
+| current | +0.33R | +0.29R | +0.01R | −0.21R | +0.062R (1,872 trades) |
+| take all at 0.75R (~$20) | +0.17R | +0.13R | −0.04R | −0.15R | **+0.002R** (2,257) |
+| take all at 1R (~$26) | +0.20R | +0.16R | −0.03R | −0.18R | +0.010R (2,090) |
+
+- A $20 cap removes almost all of the edge. It halves the crash and bear results, where the strategies earn, and helps only a little in range markets, where they lose anyway.
+- In the live record, the last 100 closed trades total −$97. The 20 trades that closed above $20 brought +$699. Capping them at $20 would have cost about $300.
+- The strategies' targets, break-even stop and trailing stop stay as they are.
+
 **Judged on the training window** (the gate, last ~2 years, letting winners run on trend, breakout and trend4h):
 
 | Strategy | Current | Let it run |
