@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.21.0: Metyu from a phone only
+
+- The owner runs Metyu from an iPhone, with no computer. Installing a server from the phone's terminal leaked a token twice, so the phone setup now has **no terminal**:
+  - `Dockerfile` and `.do/deploy.template.yaml` run the real-time runner as a DigitalOcean **App Platform worker**, created from a web form;
+  - each setting is pasted into its own encrypted field;
+  - updates are one "Deploy" button.
+- `docs/PHONE-SETUP.md` covers:
+  - the phone architecture: control by repository variables, the board, runner 1 = GitHub + cron-job.org, runner 2 = App Platform;
+  - the rule that secrets go only into their own form field.
+- Virtual money only. The container runs as a non-root user, holds no state, and contains no secret values.
+
 ## 2.20.2: install from the phone (DigitalOcean user data)
 
 - `deploy/install-vps.sh` also runs **unattended**: with `METYU_GH_TOKEN` (and optionally `METYU_SOLANA_ADDRESS`, `METYU_PERPS_ADDRESS`, `METYU_PASSPHRASE`) in the environment it asks nothing. A Droplet's "User data" box, a normal web form where pasting works on a phone, can install everything with no terminal typing. The token is still checked before it is saved, and the variables are unset afterwards.

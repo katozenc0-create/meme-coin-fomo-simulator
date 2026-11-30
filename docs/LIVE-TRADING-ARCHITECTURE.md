@@ -71,7 +71,7 @@ always-on host (the owner's machine, or a small VPS the owner rents; never GitHu
 ```
 
 - **Account:** a new Hyperliquid account, separate from the Fomo account. The owner funds it with a small amount and approves **one agent** with an expiry. The agent trades but **cannot withdraw**.
-- **Host:** an always-on machine; **the owner chose a small cloud VPS**. The agent key lives only in an environment variable there. It is never in the repository, GitHub, chat, logs or the board.
+- **Host:** an always-on machine; **the owner chose a small cloud VPS**. Since the owner has only a phone (30 Nov 2026), the host is a **DigitalOcean App Platform worker** (docs/PHONE-SETUP.md): the agent key would be an encrypted environment value entered in a web form, never typed into a terminal. The agent key lives only in an environment variable there. It is never in the repository, GitHub, chat, logs or the board.
   - **Owner's own computer:** no extra cost; it must stay on and updated.
   - **Small VPS** (a few dollars a month): always on, independent of the owner's devices. The owner rents it, and only the owner holds its login.
 - **Tickets** are internal: the adapter's input, made only from **normal-book** signals (an open gate). Learning-book signals never reach real money.
