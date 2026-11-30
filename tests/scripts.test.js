@@ -273,3 +273,17 @@ test('install-vps.sh: one line on a fresh server; settings typed hidden, stored 
   assert.match(text, /unset token solana perps passphrase METYU_GH_TOKEN/);
   assert.match(fs.readFileSync(path.join(ROOT, 'deploy/metyu-realtime.service'), 'utf8'), /^IPAddressDeny=169\.254\.169\.254\/32$/m, 'the agent cannot read the cloud metadata (user data)');
 });
+
+test('phone setup: the App Platform worker runs realtime.sh with secrets only from encrypted fields', () => {
+  const docker = fs.readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8');
+  assert.match(docker, /^USER metyu$/m, 'not root');
+  assert.match(docker, /^CMD \["bash", "scripts\/realtime\.sh"\]$/m);
+  assert.ok(!/GH_TOKEN=|PASSPHRASE=/.test(docker), 'no secret values in the image');
+  const spec = fs.readFileSync(path.join(ROOT, '.do/deploy.template.yaml'), 'utf8');
+  assert.match(spec, /workers:/, 'a worker: no public web port');
+  for (const key of ['GH_TOKEN', 'SOLANA_WALLET_ADDRESS', 'HYPERLIQUID_ADDRESS', 'METYU_BOARD_PASSPHRASE']) {
+    assert.match(spec, new RegExp(`key: ${key}\\n\\s+type: SECRET`), `${key} is an encrypted field with no value in the repository`);
+  }
+  const ignore = fs.readFileSync(path.join(ROOT, '.dockerignore'), 'utf8');
+  assert.match(ignore, /^data$/m, 'local state never goes into the image');
+});

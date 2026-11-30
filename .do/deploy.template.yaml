@@ -1,0 +1,23 @@
+# "Deploy to DigitalOcean" (App Platform) for Metyu's real-time runner, from a phone: no terminal.
+# The owner fills the SECRET fields in DigitalOcean's form; they are stored encrypted by DigitalOcean.
+spec:
+  name: metyu
+  workers:
+    - name: metyu-realtime
+      git:
+        repo_clone_url: https://github.com/katozenc0-create/meme-coin-fomo-simulator.git
+        branch: main
+      dockerfile_path: Dockerfile
+      instance_count: 1
+      instance_size_slug: apps-s-1vcpu-1gb
+      envs:
+        - key: GITHUB_REPOSITORY
+          value: katozenc0-create/meme-coin-fomo-simulator
+        - key: GH_TOKEN
+          type: SECRET
+        - key: SOLANA_WALLET_ADDRESS
+          type: SECRET
+        - key: HYPERLIQUID_ADDRESS
+          type: SECRET
+        - key: METYU_BOARD_PASSPHRASE
+          type: SECRET

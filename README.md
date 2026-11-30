@@ -335,7 +335,7 @@ GitHub Actions runs a tick every 15 minutes. For **real time**, run `scripts/rea
 GITHUB_REPOSITORY=<owner>/<repo> GH_TOKEN=<fine-grained token, this repo only, Contents: read and write> npm run realtime
 ```
 
-To run it as a service, follow **`docs/VPS-SETUP.md`** (a small Hetzner server, `deploy/metyu-realtime.service`). It runs the same crypto settings as the workflow, reads the phone controls (`METYU_PAUSE`, `METYU_LIVE_APPROVED`, `METYU_RESET_HALT`) from the repository variables every 5 minutes, and waits until the repository variable **`METYU_RUNNER=external`** is set, so only one writer touches the state.
+**From a phone only:** follow **`docs/PHONE-SETUP.md`** (DigitalOcean App Platform, no terminal). To run it as a service on a server you can open a terminal on, follow **`docs/VPS-SETUP.md`** (a small Hetzner server, `deploy/metyu-realtime.service`). It runs the same crypto settings as the workflow, reads the phone controls (`METYU_PAUSE`, `METYU_LIVE_APPROVED`, `METYU_RESET_HALT`) from the repository variables every 5 minutes, and waits until the repository variable **`METYU_RUNNER=external`** is set, so only one writer touches the state.
 
 The real-time runner is meant for your own machine. GitHub Actions is used for scheduled ticks only, not as an always-on server.
 
