@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.21.1: `metyu` commands for the phone (Termius)
+
+- The owner runs the server from Termius on an iPhone, so the installer now adds a short command, `/usr/local/bin/metyu`:
+  - `metyu durum`: running or not, last tick and publish, equity, the real-money lock;
+  - `metyu log`;
+  - `metyu guncelle`: pull the latest code and restart;
+  - `metyu yeniden`, `metyu dur`, `metyu basla`;
+  - `metyu ayar`: enter the settings again, hidden.
+- It never reads or prints the settings.
+- `docs/PHONE-SETUP.md` records what works in Termius: short typed commands and one paste.
+
 ## 2.21.0: Metyu from a phone only
 
 - The owner runs Metyu from an iPhone, with no computer. Installing a server from the phone's terminal leaked a token twice, so the phone setup now has **no terminal**:

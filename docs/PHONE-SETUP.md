@@ -33,6 +33,20 @@ The owner manages Metyu from an iPhone only (30 Nov 2026). Two attempts to insta
 
 The container keeps no state of its own. It restores the state from the `autopilot-data` branch when it starts, and publishes it every 5 minutes and when it stops. A redeploy or restart loses at most the last few minutes.
 
+## Runner 3: the owner's Droplet, managed from Termius (30 Nov 2026)
+The owner installed the real-time runner on a DigitalOcean Droplet with the **Termius** app. Typing short commands and pasting **once** works in Termius. Switching apps can drop the connection.
+- **Install or change the settings.**
+  1. Prepare four lines in Notes: the token, the Solana address, an empty line, and the board passphrase.
+  2. Copy them.
+  3. In Termius, type `bash /opt/m*/de*/i*` (or `metyu ayar`).
+  4. Paste once at the first question. Nothing is shown.
+- **Day to day, in Termius:**
+  - `metyu durum`: is it running, last tick and publish, equity, the lock;
+  - `metyu log`;
+  - `metyu guncelle`: pull the latest code and restart;
+  - `metyu yeniden`, `metyu dur`, `metyu basla`.
+- `METYU_RUNNER=external` (a repository variable) hands the ticks to the Droplet. Delete it to hand them back to GitHub and cron-job.org.
+
 ## What never changes
 - Virtual money only; no order code.
 - The real-money lock: 6/6 conditions plus the owner's separate approval.
