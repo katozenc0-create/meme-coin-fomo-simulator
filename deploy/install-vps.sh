@@ -47,6 +47,7 @@ else
 fi
 mkdir -p "$DIR/data"
 chown -R metyu: "$DIR"
+install -m 755 "$DIR/deploy/metyu" /usr/local/bin/metyu   # short phone commands: metyu durum / log / ayar
 
 echo "== 4/5 settings"
 install -d -m 700 -o metyu /etc/metyu
@@ -59,21 +60,33 @@ if [ ! -s "$SECRETS" ] || [ "${1:-}" = "--secrets" ]; then
     printf '%s' "$value"
   }
   quote() { local v="${1//\\/\\\\}"; printf '"%s"' "${v//\"/\\\"}"; }
+  # A phone pastes a whole block (token, address, empty line, passphrase) at once. When the token is
+  # refused, the rest of that block must not stay in the terminal: the shell would run it as commands.
+  drain() { local junk; while read -r -s -t 1 junk < /dev/tty; do :; done; }
+  token_ok() {
+    case "$1" in
+      github_pat_*|ghp_*) ;;
+      *) echo "install: that is not a GitHub token (a token starts with github_pat_). Copy the token again." >&2; return 1 ;;
+    esac
+    # The token must read the phone controls (the repository variables); checked before it is saved.
+    GH_TOKEN="$1" GITHUB_REPOSITORY="$REPO" node "$DIR/scripts/repo-vars.js" >/dev/null
+  }
   if [ -n "${METYU_GH_TOKEN:-}" ]; then
     # Unattended (cloud-init user data): the settings come from the environment, nothing is asked.
     ask() { :; }
     token="$METYU_GH_TOKEN"
+    token_ok "$token" || { echo "install: the GitHub token does not work (see the line above)" >&2; exit 1; }
   else
-    token="$(ask "GitHub token (fine-grained: this repository only, Contents read-write, Variables read-only)")"
+    for try in 1 2 3; do
+      token="$(ask "GitHub token (fine-grained: this repository only, Contents read-write, Variables read-only)")"
+      if [ -n "$token" ] && token_ok "$token"; then break; fi
+      drain
+      token=""
+      [ "$try" = 3 ] || echo "Try again ($try of 3): paste the settings block once more." >&2
+    done
+    [ -n "$token" ] || { echo "install: no working GitHub token. Make a new one, copy it, and run again: metyu ayar" >&2; exit 1; }
   fi
-  [ -n "$token" ] || { echo "install: the GitHub token is required" >&2; exit 1; }
-  # The token must read the phone controls (the repository variables); checked before it is saved.
-  if GH_TOKEN="$token" GITHUB_REPOSITORY="$REPO" node "$DIR/scripts/repo-vars.js" >/dev/null; then
-    echo "GitHub token: OK"
-  else
-    echo "install: the GitHub token does not work (see the line above). Make a new one and run again." >&2
-    exit 1
-  fi
+  echo "GitHub token: OK"
   if [ -n "${METYU_GH_TOKEN:-}" ]; then
     solana="${METYU_SOLANA_ADDRESS:-}"; perps="${METYU_PERPS_ADDRESS:-}"; passphrase="${METYU_PASSPHRASE:-}"
   else
@@ -95,7 +108,6 @@ if [ ! -s "$SECRETS" ] || [ "${1:-}" = "--secrets" ]; then
 fi
 echo "== 5/5 service"
 cp "$DIR/deploy/metyu-realtime.service" /etc/systemd/system/metyu-realtime.service
-install -m 755 "$DIR/deploy/metyu" /usr/local/bin/metyu   # short phone commands: metyu durum / log / guncelle
 systemctl daemon-reload
 systemctl enable metyu-realtime >/dev/null 2>&1
 systemctl restart metyu-realtime

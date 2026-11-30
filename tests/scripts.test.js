@@ -271,6 +271,10 @@ test('install-vps.sh: one line on a fresh server; settings typed hidden, stored 
   assert.match(text, /scripts\/repo-vars\.js/, 'the token is checked before it is saved');
   assert.match(text, /if \[ -n "\$\{METYU_GH_TOKEN:-\}" \]; then/, 'unattended mode for DigitalOcean user data (no terminal)');
   assert.match(text, /unset token solana perps passphrase METYU_GH_TOKEN/);
+  assert.match(text, /github_pat_\*\|ghp_\*\)/, 'a paste that is not a token is caught before GitHub is asked');
+  assert.match(text, /for try in 1 2 3/, 'three tries, not an exit, on a phone');
+  assert.match(text, /drain\(\) \{ local junk; while read -r -s -t 1 junk < \/dev\/tty/, 'the rest of a pasted block never reaches the shell');
+  assert.ok(text.indexOf('install -m 755 "$DIR/deploy/metyu"') < text.indexOf('== 4/5 settings'), 'the metyu command exists even if the settings step fails');
   assert.match(fs.readFileSync(path.join(ROOT, 'deploy/metyu-realtime.service'), 'utf8'), /^IPAddressDeny=169\.254\.169\.254\/32$/m, 'the agent cannot read the cloud metadata (user data)');
 });
 

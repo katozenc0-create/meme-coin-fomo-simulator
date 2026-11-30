@@ -34,7 +34,7 @@ async function readRepoVariables({ repo, token, fetchImpl = fetch, timeoutMs = 1
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'User-Agent': 'metyu-realtime' },
     signal: AbortSignal.timeout(timeoutMs)
   });
-  if (!response.ok) throw new Error(`GitHub variables: HTTP ${response.status}${response.status === 403 || response.status === 404 ? ' (the token needs Variables: read-only on this repository)' : ''}`);
+  if (!response.ok) throw new Error(`GitHub variables: HTTP ${response.status}${response.status === 401 ? ' (the token is wrong, expired or deleted)' : response.status === 403 || response.status === 404 ? ' (the token needs Variables: read-only on this repository)' : ''}`);
   return pickVariables(await response.json());
 }
 
