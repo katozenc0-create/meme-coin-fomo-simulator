@@ -20,7 +20,11 @@ const RULES = {
   'half at 1R': { beAt: 1.5, trail: 2.5, target: true, timeStop: 72, partialR: 1 },
   'time stop 24 h': { beAt: 1.5, trail: 2.5, target: true, timeStop: 24, partialR: 0 },
   'break-even at 1 ATR': { beAt: 1, trail: 2.5, target: true, timeStop: 72, partialR: 0 },
-  'no trail': { beAt: Infinity, trail: 0, target: true, timeStop: 72, partialR: 0 }
+  'no trail': { beAt: Infinity, trail: 0, target: true, timeStop: 72, partialR: 0 },
+  // The owner's idea (30 Nov 2026): close the whole position once it is $20 in profit. With the
+  // learning book's ~$26 risk per trade, $20 is about 0.75R; 1R is shown for comparison.
+  'take all at 0.75R (~$20)': { beAt: 1.5, trail: 2.5, target: true, timeStop: 72, partialR: 0, takeR: 0.75 },
+  'take all at 1R (~$26)': { beAt: 1.5, trail: 2.5, target: true, timeStop: 72, partialR: 0, takeR: 1 }
 };
 
 /** One position under one exit rule; returns the exit price (or two halves). Mirrors replayPosition. */
@@ -33,11 +37,15 @@ function replay(position, bars, rule) {
   let best = position.entry;
   let banked = null;                                       // the half closed at partialR
   const partialPrice = rule.partialR ? position.entry + dir * rule.partialR * risk : null;
+  const takePrice = rule.takeR ? position.entry + dir * rule.takeR * risk : null;
   for (const bar of bars) {
     const hitStop = long ? bar.l <= stop : bar.h >= stop;
     if (hitStop) {
       const price = (long ? bar.o < stop : bar.o > stop) ? bar.o : stop;
       return { price, at: bar.t, banked };
+    }
+    if (takePrice !== null && (long ? bar.h >= takePrice : bar.l <= takePrice)) {
+      return { price: (long ? bar.o > takePrice : bar.o < takePrice) ? bar.o : takePrice, at: bar.t, banked };
     }
     if (rule.partialR && banked === null && (long ? bar.h >= partialPrice : bar.l <= partialPrice)) banked = partialPrice;
     if (rule.target && Number.isFinite(position.target) && (long ? bar.h >= position.target : bar.l <= position.target)) {
