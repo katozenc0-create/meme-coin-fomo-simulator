@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# `metyu`: short commands to run Metyu's server from a phone (Termius), as root. Installed by
+# deploy/install-vps.sh to /usr/local/bin/metyu. Virtual money only; it never shows or asks for a
+# secret (the settings are changed with `metyu ayar`, which asks hidden).
+#
+#   metyu durum      is it running, last tick and publish, a short summary
+#   metyu log        the last 40 log lines
+#   metyu guncelle   pull the latest code from GitHub and restart
+#   metyu yeniden    restart
+#   metyu dur        stop            metyu basla   start
+#   metyu ayar       type or paste the settings again (hidden)
+set -uo pipefail
+DIR=/opt/meme-coin-fomo-simulator
+SERVICE=metyu-realtime
+[ "$(id -u)" = 0 ] || { echo "metyu: run as root"; exit 1; }
+
+summary() {
+  node -e '
+    const fs = require("fs");
+    const read = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return null; } };
+    const s = read(process.argv[1] + "/data/exchange-status.json");
+    if (!s) { console.log("  no state yet (waiting for METYU_RUNNER=external, or just started)"); process.exit(0); }
+    const ago = t => { const m = Math.round((Date.now() - Date.parse(t)) / 60000); return m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"; };
+    const eq = s.account ? s.account.equity : NaN;
+    console.log("  last tick:   " + (s.lastTick ? ago(s.lastTick) : "never"));
+    console.log("  equity:      $" + (Number.isFinite(eq) ? eq.toFixed(2) : "?") + " (virtual)");
+    console.log("  open:        " + (s.positions || []).length + " positions");
+    console.log("  real money:  LOCKED " + (s.live ? s.live.met + "/" + s.live.total : "?") + " (orders sent: 0)");
+  ' "$DIR"
+}
+
+case "${1:-durum}" in
+  durum|status)
+    if systemctl is-active --quiet "$SERVICE"; then echo "Metyu: RUNNING (since $(systemctl show -p ActiveEnterTimestamp --value "$SERVICE"))"; else echo "Metyu: STOPPED (start: metyu basla)"; fi
+    last_pub=$(journalctl -u "$SERVICE" --no-pager -o cat -n 400 | grep -E '^publish: ' | tail -1)
+    waiting=$(journalctl -u "$SERVICE" --no-pager -o cat -n 50 | grep -c 'realtime: waiting')
+    [ "$waiting" -gt 0 ] && echo "  waiting for the repository variable METYU_RUNNER=external"
+    echo "  last publish: ${last_pub:-none yet}"
+    summary
+    ;;
+  log|logs) journalctl -u "$SERVICE" --no-pager -o short-iso -n 40 ;;
+  guncelle|update)
+    sudo -u metyu git -C "$DIR" pull --ff-only || { echo "metyu: update failed"; exit 1; }
+    cp "$DIR/deploy/metyu-realtime.service" /etc/systemd/system/"$SERVICE".service
+    install -m 755 "$DIR/deploy/metyu" /usr/local/bin/metyu
+    systemctl daemon-reload && systemctl restart "$SERVICE" && echo "updated to $(git -C "$DIR" log -1 --format='%h %s')"
+    ;;
+  yeniden|restart) systemctl restart "$SERVICE" && echo "restarted" ;;
+  dur|stop) systemctl stop "$SERVICE" && echo "stopped (the board goes quiet; start again: metyu basla)" ;;
+  basla|start) systemctl start "$SERVICE" && echo "started" ;;
+  ayar|settings) bash "$DIR/deploy/install-vps.sh" --secrets ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

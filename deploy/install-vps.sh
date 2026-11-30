@@ -95,6 +95,7 @@ if [ ! -s "$SECRETS" ] || [ "${1:-}" = "--secrets" ]; then
 fi
 echo "== 5/5 service"
 cp "$DIR/deploy/metyu-realtime.service" /etc/systemd/system/metyu-realtime.service
+install -m 755 "$DIR/deploy/metyu" /usr/local/bin/metyu   # short phone commands: metyu durum / log / guncelle
 systemctl daemon-reload
 systemctl enable metyu-realtime >/dev/null 2>&1
 systemctl restart metyu-realtime
@@ -102,4 +103,4 @@ sleep 3
 systemctl --no-pager --lines=5 status metyu-realtime || true
 echo
 echo "Done. Metyu waits until the repository variable METYU_RUNNER=external is set, then runs every minute."
-echo "Watch it: journalctl -u metyu-realtime -f"
+echo "Check it any time with: metyu durum   (also: metyu log, metyu guncelle, metyu yeniden)"

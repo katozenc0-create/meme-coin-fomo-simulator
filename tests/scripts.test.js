@@ -287,3 +287,12 @@ test('phone setup: the App Platform worker runs realtime.sh with secrets only fr
   const ignore = fs.readFileSync(path.join(ROOT, '.dockerignore'), 'utf8');
   assert.match(ignore, /^data$/m, 'local state never goes into the image');
 });
+
+test('the metyu phone command: short Turkish verbs, root only, never prints a secret', () => {
+  const file = path.join(ROOT, 'deploy/metyu');
+  assert.equal(spawnSync('bash', ['-n', file]).status, 0, 'parses');
+  const text = fs.readFileSync(file, 'utf8');
+  for (const verb of ['durum', 'log', 'guncelle', 'yeniden', 'dur', 'basla', 'ayar']) assert.match(text, new RegExp(`\\b${verb}\\|`), verb);
+  assert.ok(!/secrets\.env|GH_TOKEN|PASSPHRASE/.test(text), 'it never reads or prints the settings');
+  assert.match(fs.readFileSync(path.join(ROOT, 'deploy/install-vps.sh'), 'utf8'), /install -m 755 "\$DIR\/deploy\/metyu" \/usr\/local\/bin\/metyu/);
+});
