@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.21.3: a link to the Railway portfolio
+
+- **The board links to the 24/7 metyu portfolio.** Its top navigation gains "Metyu portfolio (Railway)", which opens https://metyu-production.up.railway.app in a new tab (`noopener noreferrer`). The board itself is unchanged.
+
 ## 2.21.2: a forgiving installer for Termius
 
 Lessons from the owner's first Termius install (30 Nov 2026):
