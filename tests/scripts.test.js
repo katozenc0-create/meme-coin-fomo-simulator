@@ -245,6 +245,9 @@ test('repo-vars: only the known variables with safe values reach the real-time r
   await assert.rejects(repoVars.readRepoVariables({ repo: 'someone/metyu', token: 't0k', fetchImpl: async () => ({ ok: false, status: 403 }) }), /Variables: read-only/);
   await assert.rejects(repoVars.readRepoVariables({ repo: 'bad repo', token: 't0k', fetchImpl }), /GITHUB_REPOSITORY/);
   await assert.rejects(repoVars.readRepoVariables({ repo: 'someone/metyu', token: '', fetchImpl }), /GH_TOKEN/);
+  await assert.rejects(repoVars.readRepoVariables({ repo: 'someone/metyu', token: 'github_pat_abc Kopyaladım', fetchImpl }), /paste the token alone/, 'a word pasted with the token is named, not sent');
+  await repoVars.readRepoVariables({ repo: 'someone/metyu', token: '  t0k\n', fetchImpl });
+  assert.equal(asked.auth, 'Bearer t0k', 'spaces and line breaks around a pasted token are trimmed');
 });
 
 test('realtime.sh runs the same crypto settings as the GitHub workflow and keeps one writer', () => {

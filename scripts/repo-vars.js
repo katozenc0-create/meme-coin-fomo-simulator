@@ -30,6 +30,10 @@ function pickVariables(answer) {
 async function readRepoVariables({ repo, token, fetchImpl = fetch, timeoutMs = 15000 }) {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo || '')) throw new Error('set GITHUB_REPOSITORY=owner/repo');
   if (!token) throw new Error('set GH_TOKEN');
+  // A token pasted on a phone can pick up spaces, a line break or a word typed after it (a Turkish
+  // "ı" broke one on 1 Dec 2026). Spaces are trimmed; anything else that a token cannot hold is named.
+  token = String(token).trim();
+  if (!/^[A-Za-z0-9_]+$/.test(token)) throw new Error('GH_TOKEN holds characters a GitHub token never has (a space, a word or a letter like "ı" pasted with it): paste the token alone');
   const response = await fetchImpl(`https://api.github.com/repos/${repo}/actions/variables?per_page=30`, {
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'User-Agent': 'metyu-realtime' },
     signal: AbortSignal.timeout(timeoutMs)

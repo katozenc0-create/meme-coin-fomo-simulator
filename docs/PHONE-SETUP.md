@@ -47,6 +47,13 @@ The owner installed the real-time runner on a DigitalOcean Droplet with the **Te
   - `metyu yeniden`, `metyu dur`, `metyu basla`.
 - `METYU_RUNNER=external` (a repository variable) hands the ticks to the Droplet. Delete it to hand them back to GitHub and cron-job.org.
 
+## Runner 4: Railway (chosen 1 Dec 2026; in progress)
+The owner already uses Railway, so the runner moves there. It is the same `Dockerfile` as App Platform, and it needs no terminal.
+- Railway → New → GitHub repo `meme-coin-fomo-simulator`. This is a separate, **unexposed** service; the "Metyu portfolio" site is another one.
+- **Variables:** `GH_TOKEN` (the token `metyu-server-3`: Contents read-write and Variables read-only), `GITHUB_REPOSITORY`, `SOLANA_WALLET_ADDRESS` and `METYU_BOARD_PASSPHRASE`.
+- When the deploy log shows `realtime: waiting: … METYU_RUNNER=external`, set that repository variable.
+- **Status on 1 Dec, 18:14:** the service is deployed and waiting. `GH_TOKEN` held an extra word (a Turkish "ı" after the token), so it must be pasted again on its own. Since 2.21.3 the runner trims spaces and names this mistake plainly.
+
 ## What never changes
 - Virtual money only; no order code.
 - The real-money lock: 6/6 conditions plus the owner's separate approval.
