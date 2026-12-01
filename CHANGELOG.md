@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.21.3: settings pasted on a phone
+
+- `scripts/realtime.sh` trims spaces and line breaks around `GH_TOKEN` and `GITHUB_REPOSITORY`.
+- `scripts/repo-vars.js` refuses a token that holds characters a GitHub token never has, and says so: "paste the token alone". This happened on Railway on 1 Dec 2026: a word typed after the token ended in a Turkish "ı", and the result was a cryptic ByteString error.
+- `docs/PHONE-SETUP.md` records the Railway runner and where its setup stands.
+
 ## 2.21.3: a link to the Railway portfolio
 
 - **The board links to the 24/7 metyu portfolio.** Its top navigation gains "Metyu portfolio (Railway)", which opens https://metyu-production.up.railway.app in a new tab (`noopener noreferrer`). The board itself is unchanged.

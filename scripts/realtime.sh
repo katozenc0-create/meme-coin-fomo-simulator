@@ -26,6 +26,11 @@ NO_GITHUB=(-u GH_TOKEN -u GITHUB_TOKEN)
 # The same crypto settings as the GitHub workflow's tick (keep the two in step).
 EXCHANGE_ARGS=(--learn --train-bars 17520 --retrain 12 --stress-days 7 --exec-probes 4 --venue hyperliquid)
 
+# Settings pasted on a phone can carry spaces or line breaks around them: trim them.
+trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
+[ -z "${GH_TOKEN:-}" ] || GH_TOKEN="$(trim "$GH_TOKEN")"
+[ -z "${GITHUB_REPOSITORY:-}" ] || GITHUB_REPOSITORY="$(trim "$GITHUB_REPOSITORY")"
+export GH_TOKEN GITHUB_REPOSITORY
 publish=1
 [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { publish=0; echo "realtime: no GH_TOKEN/GITHUB_REPOSITORY: running without publishing to the board"; }
 
