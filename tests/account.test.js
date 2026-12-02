@@ -528,3 +528,26 @@ test('approval record: the METYU_LIVE_APPROVED variable counts only while curren
   assert.match(problem('2026-12-27..2026-11-27 25/100/50/1x hyperliquid'), /not valid/);
   assert.equal(X.APPROVAL_MAX_DAYS, 31);
 });
+
+test('a failed account sync keeps the last verified file but records why (redacted), for the daily report', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'metyu-sync-'));
+  const pub = path.join(dir, 'account-public.json');
+  const verified = { kind: 'account-public', linked: true, provider: 'solana', verifiedAt: '2026-12-01T19:25:39.713Z', viewOnly: true, security: { approvals: 0 } };
+  fs.writeFileSync(pub, JSON.stringify(verified));
+  // A passphrase that is too short: the sync refuses, and the reason reaches the public file.
+  const env = { SOLANA_WALLET_ADDRESS: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU', METYU_BOARD_PASSPHRASE: 'short' };
+  assert.equal(await A.main(env, ['--out', path.join(dir, 'account.enc.json'), '--public-out', pub]), 2);
+  const after = JSON.parse(fs.readFileSync(pub, 'utf8'));
+  assert.equal(after.verifiedAt, verified.verifiedAt, 'the last verification is kept (it ages; the lock stops counting it after 24 h)');
+  assert.equal(after.linked, true);
+  assert.match(after.lastError, /METYU_BOARD_PASSPHRASE must be set \(12\+ characters\)/);
+  assert.ok(Date.parse(after.lastErrorAt) > Date.parse(after.verifiedAt));
+  // Secrets never reach the note.
+  A.noteFailure(pub, 'HTTP 401 for github_pat_' + 'x'.repeat(60) + ' and short', { METYU_BOARD_PASSPHRASE: 'short' });
+  const redacted = JSON.parse(fs.readFileSync(pub, 'utf8')).lastError;
+  assert.ok(!/github_pat_x{20}/.test(redacted), redacted);
+  // The daily report and the watchdog say it.
+  const { report } = require('../scripts/daily-report.js');
+  const text = report({ exchange: null, polymarket: null, account: JSON.parse(fs.readFileSync(pub, 'utf8')), now: Date.parse('2026-12-02T05:48:00Z') });
+  assert.match(text, /⚠ last sync failed: HTTP 401/);
+});

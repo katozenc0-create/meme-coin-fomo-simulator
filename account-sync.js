@@ -276,6 +276,19 @@ function parseArgs(argv) {
   return args;
 }
 
+/**
+ * A failed sync keeps the last verified public file (its verifiedAt ages, and the lock stops counting
+ * it after 24 h), but records WHY in it: on an always-on host (Railway) the log is out of sight, and
+ * the reason must reach the daily report. Redacted, short, no secret ever (only counts and the reason).
+ */
+function noteFailure(file, message, env, now = Date.now()) {
+  if (!file) return;
+  let current = null;
+  try { current = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { /* nothing published yet */ }
+  if (!current || current.kind !== 'account-public') current = { kind: 'account-public', linked: false };
+  writeJson(file, { ...current, lastError: redact(message, env).slice(0, 160), lastErrorAt: new Date(now).toISOString() });
+}
+
 async function main(env = process.env, argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   let provider;
@@ -283,6 +296,7 @@ async function main(env = process.env, argv = process.argv.slice(2)) {
     // A misconfigured secret (e.g. not a wallet address) is a warning: the board-side link works
     // without it, and the autopilot must not look broken because of it.
     console.log(`::warning title=account sync::${redact(error.message, env)}`);
+    noteFailure(args['public-out'], error.message, env);
     return 0;
   }
   if (!provider) {
@@ -291,7 +305,12 @@ async function main(env = process.env, argv = process.argv.slice(2)) {
     console.log('account sync: no exchange API key configured (set the GitHub secrets to link an account); nothing to do');
     return 0;
   }
-  if (!env.METYU_BOARD_PASSPHRASE || env.METYU_BOARD_PASSPHRASE.length < Vault.MIN_PASSPHRASE) { console.error(`account sync: METYU_BOARD_PASSPHRASE must be set (${Vault.MIN_PASSPHRASE}+ characters); refusing to publish balances unencrypted`); return 2; }
+  if (!env.METYU_BOARD_PASSPHRASE || env.METYU_BOARD_PASSPHRASE.length < Vault.MIN_PASSPHRASE) {
+    const message = `METYU_BOARD_PASSPHRASE must be set (${Vault.MIN_PASSPHRASE}+ characters); refusing to publish balances unencrypted`;
+    console.error(`account sync: ${message}`);
+    noteFailure(args['public-out'], message, env);
+    return 2;
+  }
   const getJson = async url => { const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
   try {
     const { box, publicInfo, snapshot } = await syncAccount({ provider, passphrase: env.METYU_BOARD_PASSPHRASE, getJson });
@@ -307,10 +326,11 @@ async function main(env = process.env, argv = process.argv.slice(2)) {
       return 3;
     }
     console.error(`account sync failed: ${redact(error.message, env)}`);
+    noteFailure(args['public-out'], error.message, env);
     return 1;
   }
 }
 
 if (require.main === module) main().then(code => { process.exitCode = code; });
 
-module.exports = { checkHyperliquidAddress, hyperliquidAccount, hyperliquidProvider, HYPERLIQUID_INFO, redact, parseCoinbaseKey, coinbaseJwt, coinbaseProvider, binanceSignature, binanceProvider, solanaProvider, SOLANA_MINTS, assertViewOnly, RefusedKeyError, priceBalances, providerFromEnv, syncAccount, parseArgs, main };
+module.exports = { noteFailure, checkHyperliquidAddress, hyperliquidAccount, hyperliquidProvider, HYPERLIQUID_INFO, redact, parseCoinbaseKey, coinbaseJwt, coinbaseProvider, binanceSignature, binanceProvider, solanaProvider, SOLANA_MINTS, assertViewOnly, RefusedKeyError, priceBalances, providerFromEnv, syncAccount, parseArgs, main };
