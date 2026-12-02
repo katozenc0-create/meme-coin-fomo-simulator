@@ -151,6 +151,22 @@ The lesson is the same as for the market-aligned breakout. An exit rule that loo
 
 **Verdict.** No hypothesis earned across the episodes. The only positive cell (4h failed breakout in ranges, +0.23R) rests on 7 trades. None was sent to the evidence gate: a hypothesis that already fails where it was formed would only make the gate's multiple-testing correction stricter for the other strategies.
 
+### Round 2 (2 Dec 2026, decision day, the owner's choice: none formed)
+Formed only on the episodes (`research/range-v2.js`), with all costs included: fees, slippage and funding.
+
+**H-A: regime-gated reversion (1h).**
+- The rule: trade back to the Bollinger middle, only while Bitcoin's 4-hour trend reads "range" and the coin's ADX is low.
+- 16 variants were tested. Every one is negative over all the episodes. The best is −0.10R (133 trades), and in range markets −0.03R (42).
+- The market-regime filter that round 1 lacked does not create an edge.
+
+**H-B: cross-sectional, market-neutral (5 coins).**
+- The rule: long the weakest and short the strongest coin (reversal), or the reverse (momentum), with equal dollars on each side.
+- Reversal loses at every lookback. With daily rebalancing it loses significantly (t ≈ −2.7 to −4.6), because the costs of a daily round trip are larger than the effect.
+- The only positive cell is 7-day momentum held 7 days: +0.12% a day, t = 0.97, over 53 periods. In range markets it is −0.01%. That is not significant, and not a range edge.
+- With only 5 coins in the episodes, the test is thin either way.
+
+**Verdict.** None of these is sent to the evidence gate. The trend strategies keep losing in flat markets, and the honest answer for now is to trade less there, not to add a strategy that loses too.
+
 There is no shortcut to the real-money lock here. The normal book trades again only when a strategy's gate opens on its own evidence.
 
 ## Crypto: the funding carry on Hyperliquid (25 Nov 2026, passes; small)
