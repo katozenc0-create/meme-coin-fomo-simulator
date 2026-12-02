@@ -253,10 +253,12 @@ test('repo-vars: only the known variables with safe values reach the real-time r
 test('realtime.sh runs the same crypto settings as the GitHub workflow and keeps one writer', () => {
   const script = fs.readFileSync(path.join(ROOT, 'scripts/realtime.sh'), 'utf8');
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/autopilot.yml'), 'utf8');
-  for (const flag of ['--train-bars 17520', '--retrain 12', '--stress-days 7', '--exec-probes 4', '--venue hyperliquid']) {
+  for (const flag of ['--train-bars 17520', '--retrain 12', '--stress-days 7', '--venue hyperliquid']) {
     assert.ok(workflow.includes(flag), `workflow: ${flag}`);
     assert.ok(script.includes(flag), `realtime.sh: ${flag}`);
   }
+  assert.ok(workflow.includes('--exec-probes 4'));
+  assert.match(script, /--exec-probes "\$\(probes_for "\$i"\)"/, 'the same 4 probes per 5 minutes as the workflow, not per minute');
   assert.match(script, /METYU_RUNNER=external/);
   assert.match(script, /METYU_LIVE_APPROVED="\$approval_var"/, 'the approval record comes from the repository variable');
   assert.match(script, /HYPERLIQUID_ADDRESS GH_TOKEN/, 'the ticks never get the account settings or the token');

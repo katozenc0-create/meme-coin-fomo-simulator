@@ -144,7 +144,7 @@ function realMoneyPath({ live = null, model = null, tickets = [], approval = nul
 }
 
 /** Node transport: JSON over fetch with a timeout and one retry. */
-function makeGetJson({ fetchImpl = fetch, timeoutMs = 15000, retries = 1 } = {}) {
+function makeGetJson({ fetchImpl = fetch, timeoutMs = 15000, retries = 1, retryDelayMs = 800 } = {}) {
   // A body makes it a POST: only for read-only query endpoints (Hyperliquid's /info). Metyu never
   // calls an order endpoint; scripts/preflight-live.js fails the build if one appears.
   return async function getJson(url, body) {
@@ -155,11 +155,16 @@ function makeGetJson({ fetchImpl = fetch, timeoutMs = 15000, retries = 1 } = {})
           ? { headers: { Accept: 'application/json', 'User-Agent': 'metyu-paper-trader' }, signal: AbortSignal.timeout(timeoutMs) }
           : { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'metyu-paper-trader' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) };
         const response = await fetchImpl(url, request);
-        if (!response.ok) throw new Error(`HTTP ${response.status} from ${new URL(url).host}`);
+        if (!response.ok) {
+          const error = new Error(`HTTP ${response.status} from ${new URL(url).host}`);
+          // A rate limit (429) asks for a pause: honour Retry-After (capped), else wait a few seconds.
+          if (response.status === 429) error.waitMs = Math.min(10000, 1000 * (Number(response.headers && response.headers.get && response.headers.get('retry-after')) || 3));
+          throw error;
+        }
         return await response.json();
       } catch (error) {
         lastError = error;
-        if (attempt < retries) await new Promise(resolve => setTimeout(resolve, 800));
+        if (attempt < retries) await new Promise(resolve => setTimeout(resolve, error.waitMs || retryDelayMs));
       }
     }
     throw lastError;

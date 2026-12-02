@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.21.6: fewer rate-limit errors from Hyperliquid
+
+- A 429 from the venue now waits as asked before its one retry: `Retry-After`, capped at 10 s, or 3 s when the header is missing. Before, it waited 0.8 s, which is too short for a rate limit.
+- On Railway the tick runs every minute, so the 4 order-book probes now run on every 5th tick only. That is the same coverage as the GitHub 5-minute tick, with a fifth of the requests from a shared cloud address.
+
 ## 2.21.5: range research, round 2 (none formed)
 
 - `research/range-v2.js` tests two new ideas for flat markets on the 2018–2024 episodes: reversion gated by Bitcoin's range regime, and a cross-sectional, market-neutral long-short.
