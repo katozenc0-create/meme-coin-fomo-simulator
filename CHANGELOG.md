@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.21.5: range research, round 2 (none formed)
+
+- `research/range-v2.js` tests two new ideas for flat markets on the 2018–2024 episodes: reversion gated by Bitcoin's range regime, and a cross-sectional, market-neutral long-short.
+- Neither earns after costs, so nothing changes in the engine or the gate. Results are in `research/README.md`.
+
 ## 2.21.4: why the account sync failed, where the owner can see it
 
 - Since the runner moved to Railway (1 Dec 2026, 19:31 UTC), the wallet has not been re-verified. The reason was only in Railway's log, out of sight.
