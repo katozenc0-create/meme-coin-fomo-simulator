@@ -25,7 +25,7 @@ function assess({ exchange, polymarket, account = null, now = Date.now(), limits
   // A linked account must keep being verified (the daily sync can fail quietly: a key revoked, a source down).
   if (account && account.linked) {
     const age = (now - Date.parse(account.verifiedAt)) / HOUR;
-    if (!(age < 24)) problems.push(`account link: last verified ${Number.isFinite(age) ? `${Math.round(age)} h` : 'never'} ago (the account sync keeps failing; the real-money lock no longer counts it)`);
+    if (!(age < 24)) problems.push(`account link: last verified ${Number.isFinite(age) ? `${Math.round(age)} h` : 'never'} ago (the account sync keeps failing${account.lastError ? `: ${account.lastError}` : ''}; the real-money lock no longer counts it)`);
   }
   if (account && account.linked === false && account.reason) problems.push(`account link refused: ${account.reason}`);
   // The most common way a wallet gets drained: a token approval given to a fake site.

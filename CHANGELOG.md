@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.21.4: why the account sync failed, where the owner can see it
+
+- Since the runner moved to Railway (1 Dec 2026, 19:31 UTC), the wallet has not been re-verified. The reason was only in Railway's log, out of sight.
+- A failed sync now keeps the last verified `account-public.json`, so its `verifiedAt` ages and the lock stops counting it after 24 h as before.
+- The failure now also adds `lastError` and `lastErrorAt` to that file. The reason is redacted and short, with no secrets.
+- The daily report shows it ("⚠ last sync failed: …"). So does the watchdog once the link is stale.
+
 ## 2.21.3: settings pasted on a phone
 
 - `scripts/realtime.sh` trims spaces and line breaks around `GH_TOKEN` and `GITHUB_REPOSITORY`.
