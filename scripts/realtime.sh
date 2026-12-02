@@ -24,7 +24,11 @@ NO_SECRETS=()
 for name in COINBASE_API_KEY_NAME COINBASE_API_PRIVATE_KEY BINANCE_API_KEY BINANCE_API_SECRET METYU_BOARD_PASSPHRASE SOLANA_WALLET_ADDRESS HYPERLIQUID_ADDRESS GH_TOKEN GITHUB_TOKEN; do NO_SECRETS+=(-u "$name"); done
 NO_GITHUB=(-u GH_TOKEN -u GITHUB_TOKEN)
 # The same crypto settings as the GitHub workflow's tick (keep the two in step).
-EXCHANGE_ARGS=(--learn --train-bars 17520 --retrain 12 --stress-days 7 --exec-probes 4 --venue hyperliquid)
+EXCHANGE_ARGS=(--learn --train-bars 17520 --retrain 12 --stress-days 7 --venue hyperliquid)
+# Order-book probes: 4 per tick on GitHub's 5-minute ticks. Here the tick is every minute, so the same
+# 4 probes run on every 5th tick only: the same coverage, a fifth of the requests (Hyperliquid's rate
+# limit answered 429 on a shared cloud address).
+probes_for() { if [ $(( $1 % 5 )) -eq 0 ]; then echo 4; else echo 0; fi; }
 
 # Settings pasted on a phone can carry spaces or line breaks around them: trim them.
 trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
@@ -93,7 +97,7 @@ while [ "$stop" = 0 ]; do
   PAUSE=(--learn)
   if is_on "$local_pause" || is_on "$pause_var"; then PAUSE=(--learn --pause); fi
   env "${NO_SECRETS[@]}" METYU_LIVE_APPROVED="$approval_var" METYU_RESET_HALT="$reset_var" \
-    node exchange-autopilot.js --once "${EXCHANGE_ARGS[@]}" "${PAUSE[@]}" --state data/exchange.json \
+    node exchange-autopilot.js --once "${EXCHANGE_ARGS[@]}" --exec-probes "$(probes_for "$i")" "${PAUSE[@]}" --state data/exchange.json \
     --status-out data/exchange-status.json --account-public data/account-public.json || echo "realtime: exchange tick failed"
   if [ $((i % 5)) -eq 0 ]; then
     env "${NO_SECRETS[@]}" METYU_RESET_HALT="$reset_var" node autopilot.js --once --train 1500 --retrain 24 "${PAUSE[@]}" --state data/autopilot.json \

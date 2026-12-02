@@ -214,3 +214,17 @@ test('venue prices: Hyperliquid mids map to symbols; a k-contract is per 1,000 u
   assert.equal(state.marks['BTC-USD'].source, 'coinbase');
   assert.ok(state.log.some(e => e.kind === 'ERROR' && /Hyperliquid prices: HTTP 503 \(Coinbase prices used this tick\)/.test(e.text)));
 });
+
+test('a 429 from the venue waits as asked (Retry-After, capped) before the one retry', async () => {
+  const { makeGetJson } = require('../exchange-autopilot.js');
+  let calls = 0;
+  const started = Date.now();
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) return { ok: false, status: 429, headers: { get: name => (name === 'retry-after' ? '1' : null) } };
+    return { ok: true, json: async () => ({ ok: 1 }) };
+  };
+  assert.deepEqual(await makeGetJson({ fetchImpl })('https://api.hyperliquid.xyz/info', { type: 'allMids' }), { ok: 1 });
+  assert.equal(calls, 2);
+  assert.ok(Date.now() - started >= 950, 'waited about the second the venue asked for');
+});
