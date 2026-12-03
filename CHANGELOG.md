@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.23.1: one-page real-money readiness
+
+- `docs/REAL-MONEY-READINESS.md` lists:
+  - where each of the 10 plan steps stands, and what has already been built read-only;
+  - the two missing conditions, with the earliest possible date;
+  - what the decision day (7 Dec) tests;
+  - the owner's decisions on record from the conversations.
+
 ## 2.23.0: chain verifier, read-only (real-money plan §7)
 
 - `metyu-verify.js` reads the linked Hyperliquid account's own records through the public `/info` endpoint only, never `/exchange` and never a key:
