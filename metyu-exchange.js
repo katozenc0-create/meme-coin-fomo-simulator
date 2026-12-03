@@ -954,7 +954,35 @@
     return { ok: true, ...record, daysLeft: Math.ceil((end - now) / DAY) };
   }
 
-  function liveReadiness({ forward, createdAt, account, accountLink, now = Date.now(), approval = null, minDays = TRAINING_DAYS }) {
+  /**
+   * The owner's override of the forward-evidence conditions (decided by the owner on 3 Dec 2026, who
+   * accepted the risk of trading before 30 trades and a positive interval exist). The repository variable
+   * METYU_OWNER_OVERRIDE, which only the owner can set; a chat message never counts. Format:
+   *   2026-12-03..2026-12-16 evidence hyperliquid
+   * It waives ONLY the 'trades' and 'edge' conditions, for at most OVERRIDE_MAX_DAYS, so the decision is
+   * renewed by hand every two weeks. Days, risk, the read-only account and the approval record (with
+   * LIVE_LIMITS) still apply, and only gated-book entries (strategies whose backtest gate is open) are
+   * ever mirrored: the learning book never trades real money.
+   */
+  const OVERRIDE_MAX_DAYS = 14;
+  const OVERRIDE_WAIVES = ['trades', 'edge'];
+  function ownerOverride(text, { now = Date.now() } = {}) {
+    if (text === undefined || text === null || !String(text).trim()) return null;
+    const m = /^\s*(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})\s+evidence\s+([a-z]+)\s*$/.exec(String(text));
+    if (!m) return { ok: false, problem: 'unreadable: expected e.g. 2026-12-03..2026-12-16 evidence hyperliquid' };
+    const from = Date.parse(`${m[1]}T00:00:00Z`);
+    const end = Date.parse(`${m[2]}T00:00:00Z`) + DAY;
+    const record = { from: m[1], until: m[2], venue: m[3], waives: OVERRIDE_WAIVES };
+    const bad = problem => ({ ok: false, ...record, problem });
+    if (!Number.isFinite(from) || !Number.isFinite(end) || end <= from) return bad('the dates are not valid');
+    if ((end - from) / DAY > OVERRIDE_MAX_DAYS) return bad(`longer than ${OVERRIDE_MAX_DAYS} days`);
+    if (record.venue !== 'hyperliquid') return bad(`unknown venue ${record.venue}`);
+    if (now < from) return bad(`starts on ${m[1]}`);
+    if (now >= end) return bad(`expired on ${m[2]}`);
+    return { ok: true, ...record, daysLeft: Math.ceil((end - now) / DAY) };
+  }
+
+  function liveReadiness({ forward, createdAt, account, accountLink, now = Date.now(), approval = null, override = null, minDays = TRAINING_DAYS }) {
     const days = createdAt ? (now - Date.parse(createdAt)) / DAY : 0;
     const drawdown = account && account.peak > 0 ? 1 - (account.equity ?? account.cash) / account.peak : 0;
     const conditions = [
@@ -968,12 +996,17 @@
       { id: 'account', ok: accountFresh(accountLink, now) && !openApprovals(accountLink), text: `a real account or wallet linked read-only, verified within ${ACCOUNT_FRESH_HOURS} h, no open token approvals (${!accountLink || !accountLink.linked ? 'not linked' : !accountLink.viewOnly ? 'the key is not view-only' : openApprovals(accountLink) ? `${accountLink.security.approvals} OPEN TOKEN APPROVAL(S): revoke them` : `last verified ${Math.round((now - Date.parse(accountLink.verifiedAt)) / HOUR)} h ago`})` },
       { id: 'approval', ok: !!approval && approval.ok === true, text: `the owner's explicit approval, with the limits below (${!approval ? 'no record' : approval.ok ? `until ${approval.until}, ${approval.daysLeft} day(s) left` : approval.problem})` }
     ];
+    // The owner's override turns the evidence conditions green, and says so: the measured text stays.
+    if (override && override.ok === true) {
+      for (const c of conditions) if (OVERRIDE_WAIVES.includes(c.id) && !c.ok) { c.ok = true; c.waived = true; c.text = `WAIVED by the owner until ${override.until} (measured: ${c.text})`; }
+    }
     const met = conditions.filter(c => c.ok).length;
-    return { locked: true, met, total: conditions.length, ready: met === conditions.length, conditions, limits: LIVE_LIMITS };
+    const waived = conditions.filter(c => c.waived).map(c => c.id);
+    return { locked: true, met, total: conditions.length, ready: met === conditions.length, waived, conditions, limits: LIVE_LIMITS };
   }
 
   return {
-    LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
+    LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS, ownerOverride, OVERRIDE_MAX_DAYS, OVERRIDE_WAIVES,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
     TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
