@@ -980,7 +980,72 @@ test('Fomo perps account: linked on the board by its public 0x address, read fro
   await page.waitForFunction(() => /✓ read at/.test(document.querySelector('#pVerified').textContent));
   await page.click('#pUnlink');
   assert.equal(await page.evaluate(() => localStorage.getItem('metyuBoard.perpsAddress')), null);
-  assert.equal(await page.$eval('#ovPerpsLine', el => el.hidden), true);
+  assert.equal(await page.$eval('#ovPerpsLine', el => el.hidden), false, 'both wallet lines always stay on the overview');
+  assert.equal(await text(page, '#ovPerps'), 'not linked');
+  assert.ok(await noHorizontalScroll(page));
+  assert.deepEqual(page.errors, []);
+});
+
+test('two wallets: both lines always on the overview; unlocking the account links both on this device in one step', async () => {
+  const Vault = require('../../metyu-vault.js');
+  const X = require('../../metyu-exchange.js');
+  const { freshState, statusOf } = require('../../exchange-autopilot.js');
+  const pass = 'my long board passphrase';
+  const solana = '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU';
+  const hyper = '0x' + 'ab'.repeat(20);
+  const state = freshState({ symbols: ['BTC-USD'] });
+  state.createdAt = new Date(Date.now() - X.DAY).toISOString();
+  state.lastTick = new Date().toISOString();
+  const accountLink = { linked: true, provider: 'solana', verifiedAt: state.lastTick, viewOnly: true, security: { approvals: 0 }, perps: { linked: true, positions: 0, agents: 0, checkedAt: state.lastTick, chain: { status: 'reconciled', mode: 'observe', fills: 13, checkedAt: state.lastTick } } };
+  const status = statusOf(state, { accountLink });
+  assert.deepEqual(status.accountPerps, { linked: true, positions: 0, agents: 0, checkedAt: state.lastTick, chain: { status: 'reconciled', checkedAt: state.lastTick } }, 'the server side: counts and the chain status only');
+  assert.ok(!JSON.stringify(status).includes(hyper) && !JSON.stringify(status).includes(solana), 'no address in the public status');
+  const box = await Vault.seal({ kind: 'account', provider: 'solana', verifiedAt: state.lastTick, viewOnly: true, permissions: { type: 'public address', network: 'solana', canSign: false },
+    balances: [], totalUsd: 0, unpriced: [], addresses: { solana, hyperliquid: hyper } }, pass, { iterations: 100000, label: 'metyu-account' });
+  const page = await env.page({ width: 390, height: 844 }, { layout: 'compact' });
+  const seen = [];
+  page.on('request', request => seen.push({ url: request.url(), body: request.postData() || '' }));
+  const exchangeUrl = 'https://raw.githubusercontent.com/someone/metyu/autopilot-data/exchange-status.json';
+  const accountUrl = 'https://raw.githubusercontent.com/someone/metyu/autopilot-data/account.enc.json';
+  await page.route(exchangeUrl, route => route.fulfill({ json: status }));
+  await page.route(accountUrl, route => route.fulfill({ json: box }));
+  await page.route('https://api.jup.ag/**', route => route.fulfill({ status: 503, json: {} }));
+  await page.route('https://lite-api.jup.ag/**', route => route.fulfill({ status: 503, json: {} }));
+  await page.route(`https://lite-api.jup.ag/ultra/v1/balances/${solana}`, route => route.fulfill({ json: { SOL: { uiAmount: 2 } } }));
+  await page.route('https://api.mainnet-beta.solana.com/', route => route.fulfill({ status: 503, json: {} }));
+  await page.route('https://api.exchange.coinbase.com/products/SOL-USD/ticker', route => route.fulfill({ json: { price: '150' } }));
+  const answers = {
+    clearinghouseState: { marginSummary: { accountValue: '512.5', totalMarginUsed: '0' }, withdrawable: '512.5', assetPositions: [] },
+    spotClearinghouseState: { balances: [{ coin: 'USDC', total: '20' }] },
+    extraAgents: []
+  };
+  await page.route('https://api.hyperliquid.xyz/info', route => route.fulfill({ json: answers[JSON.parse(route.request().postData()).type] || {}, headers: { 'access-control-allow-origin': '*' } }));
+  await page.goto(`${env.base}/board.html?exchange=${encodeURIComponent(exchangeUrl)}&account=${encodeURIComponent(accountUrl)}`);
+  await page.waitForSelector('#overview:not([hidden])');
+  // Before: both lines are there, each with a Link button; the perps line says what the server sees.
+  assert.equal(await text(page, '#ovWallet'), 'not linked');
+  assert.equal(await text(page, '#ovPerps'), 'not linked');
+  assert.match(await text(page, '#ovPerpsSub'), /^on the server: 0 open · chain ✓ reconciled · link here to see the value$/);
+  assert.ok(await page.locator('#ovWalletLink').isVisible() && await page.locator('#ovPerpsLink').isVisible());
+  // "Link →" opens all panels; with the sealed account there, the passphrase shortcut is offered.
+  await page.click('#ovPerpsLink');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('compact')), false);
+  await page.waitForSelector('#wShortcut:not([hidden])');
+  await page.fill('#acPass', pass);
+  await page.click('#acOpen');
+  await page.waitForSelector('#acBody:not([hidden])');
+  assert.match(await text(page, '#acStatus'), /Linked on this device: the Solana wallet and the Fomo perps account/);
+  assert.equal(await page.evaluate(() => localStorage.getItem('metyuBoard.solanaWallet')), solana);
+  assert.equal(await page.evaluate(() => localStorage.getItem('metyuBoard.perpsAddress')), hyper);
+  await page.waitForSelector('#ovRealTotal:not([hidden])');
+  assert.equal(await text(page, '#ovWallet'), '$300');
+  assert.equal(await text(page, '#ovPerps'), '$513');
+  assert.equal(await text(page, '#ovRealTotal'), 'Both wallets: $833 (Solana $300 + perps $533)');
+  assert.ok(await page.locator('#ovWalletLink').isHidden() && await page.locator('#ovPerpsLink').isHidden());
+  assert.ok(await page.locator('#wShortcut').isHidden(), 'nothing left to link');
+  const leaks = seen.filter(r => (r.url.includes(hyper) || r.body.includes(hyper) || r.url.includes(solana) || r.body.includes(solana)) && !['api.hyperliquid.xyz', 'lite-api.jup.ag', 'api.jup.ag', 'api.mainnet-beta.solana.com'].includes(new URL(r.url).host));
+  assert.deepEqual(leaks, [], 'the addresses only go to the chains that are read');
+  assert.ok(!seen.some(r => r.url.includes('hyperliquid.xyz/exchange')), 'the order endpoint is never called');
   assert.ok(await noHorizontalScroll(page));
   assert.deepEqual(page.errors, []);
 });

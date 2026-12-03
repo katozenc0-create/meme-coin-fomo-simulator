@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-5TINnhayduR+ILQlMbYKiuTx52ShZpydppxgpFZPrvs=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-AgQEfqfV5yreazSNIBIxLu1J6/klMaVJZ+AV0Y0WZ4A=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0a140e" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -31,6 +31,9 @@
     .ov-real { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 10px 0 4px; padding: 9px 12px; border: 1px solid rgba(255,209,102,.45); background: rgba(255,209,102,.06); font: 12px/1.5 Consolas, monospace; }
     .ov-real strong { color: var(--amber); font: 800 16px Consolas, monospace; }
     .ov-real a, .w-verify a { color: var(--amber); }
+    .ov-group.real { color: var(--amber); }
+    .ov-link { margin-left: auto; padding: 4px 10px; border: 1px solid var(--amber); background: transparent; color: var(--amber); font: 800 11px Consolas, monospace; cursor: pointer; }
+    .ov-realtotal { margin: 2px 0 0; color: var(--amber); font: 800 12px Consolas, monospace; }
     .ov-group { margin: 10px 0 0; color: var(--blue); font: 800 10px Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; }
     .group-title { margin: 26px 0 10px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--muted); font: 900 13px Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
     .w-verify { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; color: var(--muted); font: 11px/1.5 Consolas, monospace; }
@@ -222,13 +225,15 @@
     <div class="top-nav"><span class="brand">Metyu Live Board</span><nav><a href="polymarket.html">Prediction lab</a><a href="index.html">FOMO simulator</a><a href="https://metyu-production.up.railway.app" target="_blank" rel="noopener noreferrer">Metyu portfolio (Railway)</a></nav></div>
     <header class="hero">
       <h1>Metyu <span>live board</span></h1>
-      <p class="hero-sub">Two 24/7 trading agents on live prices with virtual money, and your real wallet read on-chain (read-only).</p>
+      <p class="hero-sub">Two 24/7 trading agents on live prices with virtual money, and your two real wallets (Solana + Fomo perps) read on-chain (read-only).</p>
     </header>
     <p class="sec-alert" id="secAlert" role="alert" hidden></p>
     <section class="panel overview" id="overview" aria-label="Metyu live overview" hidden>
       <div class="ov-head"><h2>Metyu · live overview</h2><span class="badge ov-fresh" id="ovFresh">—</span></div>
-      <div class="ov-real" id="ovReal"><span><span class="kind real">REAL · READ-ONLY</span> Main wallet · Fomo (Solana)</span><strong id="ovWallet">not linked</strong><span id="ovWalletSub">link a public address in the wallet panel</span></div>
-      <div class="ov-real" id="ovPerpsLine" hidden><span><span class="kind real">REAL · READ-ONLY</span> Fomo perps</span><strong id="ovPerps">—</strong><span id="ovPerpsSub"></span></div>
+      <p class="ov-group real">Real money · read-only · my two wallets</p>
+      <div class="ov-real" id="ovReal"><span><span class="kind real">REAL · READ-ONLY</span> 1 · Main wallet · Fomo (Solana)</span><strong id="ovWallet">not linked</strong><span id="ovWalletSub">link a public address in the wallet panel</span><button type="button" class="ov-link" id="ovWalletLink" data-go="wAddress" hidden>Link →</button></div>
+      <div class="ov-real" id="ovPerpsLine"><span><span class="kind real">REAL · READ-ONLY</span> 2 · Fomo perps (Hyperliquid)</span><strong id="ovPerps">not linked</strong><span id="ovPerpsSub">link a public 0x address in the wallet panel</span><button type="button" class="ov-link" id="ovPerpsLink" data-go="pAddress" hidden>Link →</button></div>
+      <p class="ov-realtotal" id="ovRealTotal" hidden></p>
       <p class="ov-group">Virtual money · paper trading</p>
       <p class="note ov-market" id="ovMarket" hidden></p>
       <div class="stats ov-stats">
@@ -319,7 +324,9 @@
     <p class="board-extra disclaimer"><span class="long">VIRTUAL MONEY ONLY. Metyu trades many markets at once from one paper account. No orders and no keys that can move money: a wallet or exchange account is only ever read. Live data are public Hyperliquid, Coinbase and Polymarket prices (read-only); demo mode streams simulated markets. Not financial advice.</span><span class="short">VIRTUAL MONEY ONLY · read-only Hyperliquid, Coinbase &amp; Polymarket prices · wallet read-only · no orders · not financial advice</span></p>
 
     <section class="board-extra panel" id="walletPanel" style="margin-bottom:12px">
-      <h2>Main wallet · Fomo (Solana) <span class="kind real">REAL · READ-ONLY</span></h2>
+      <h2>My two wallets <span class="kind real">REAL · READ-ONLY</span></h2>
+      <p class="note" id="wShortcut" hidden>Shortcut: unlock <b>My account</b> below with your board passphrase and both wallets are linked on this device in one step.</p>
+      <h3>1 · Main wallet · Fomo (Solana)</h3>
       <p class="note" id="wStatus">Paste your wallet's PUBLIC address (for example from the Fomo app: Deposit → Solana). It stays on this device only; balances are read directly from the Solana network. Never paste a seed phrase or a private key.</p>
       <form class="ac-form" id="wForm" autocomplete="off">
         <input type="text" id="wAddress" placeholder="Solana address (32-44 characters)" aria-label="Solana wallet address" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" required>
@@ -337,7 +344,7 @@
         <button class="btn secondary" type="button" id="wRefresh" style="margin-top:8px">Refresh</button>
         <button class="btn secondary" type="button" id="wUnlink" style="margin-top:8px">Unlink</button>
       </div>
-      <h3 id="pHead">Fomo perps account <span class="kind real">REAL · READ-ONLY</span></h3>
+      <h3 id="pHead">2 · Fomo perps account (Hyperliquid) <span class="kind real">REAL · READ-ONLY</span></h3>
       <p class="note" id="pStatus">Paste the PUBLIC 0x address of your Fomo perps account (in the app: Deposit → Crypto, on an EVM network such as Arbitrum or Base). It stays on this device only; positions are read directly from Hyperliquid. Never paste a private key or a recovery phrase.</p>
       <form class="ac-form" id="pForm" autocomplete="off">
         <input type="text" id="pAddress" placeholder="0x… (42 characters)" aria-label="Perps account address" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" required>
@@ -1232,6 +1239,7 @@
           } catch (error) { /* try the next source */ }
         }
         $('#accountPanel').hidden = !accountBox;
+        updateShortcut();
         return accountBox;
       }
       function lockAccount(message) {
@@ -1249,6 +1257,9 @@
         const addressOnly = snapshot.permissions && snapshot.permissions.type === 'public address';
         $('#acStatus').textContent = `Opened on this device only. ${addressOnly ? 'Linked by its public address only: Metyu reads the on-chain balances and can never sign or move funds.' : snapshot.viewOnly ? 'The API key is verified view-only: Metyu can read balances, it cannot trade or withdraw.' : ''}`;
         $('#acTotal').textContent = formatMoney(snapshot.totalUsd);
+        // The sealed box carries the two PUBLIC addresses: link whichever is missing on this device.
+        const linked = linkFromSnapshot(snapshot.addresses);
+        if (linked.length) $('#acStatus').textContent += ` Linked on this device: ${linked.join(' and ')} (public address only, read-only).`;
         $('#acProvider').textContent = snapshot.provider === 'solana' ? `Solana wallet${snapshot.perps ? ' + Fomo perps' : ''}` : snapshot.provider === 'hyperliquid' ? 'Fomo perps (Hyperliquid)' : snapshot.provider;
         $('#acKey').textContent = addressOnly ? 'address only ✓' : snapshot.viewOnly ? 'view-only ✓' : 'NOT view-only';
         $('#acKey').className = snapshot.viewOnly ? 'positive' : 'negative';
@@ -1391,6 +1402,7 @@
         walletAddress = null;
         try { localStorage.removeItem(WALLET_KEY); } catch (error) { /* ignore */ }
         showWalletForm('Unlinked: the address was removed from this device.');
+        updateShortcut();
         renderTerminal();
       });
       refreshWallet();
@@ -1413,8 +1425,17 @@
         renderPerpsLine();
       }
       function renderPerpsLine() {
-        $('#ovPerpsLine').hidden = !perpsAddress;
-        if (!perpsAddress) return;
+        $('#ovPerpsLink').hidden = !!perpsAddress;
+        renderRealTotal();
+        if (!perpsAddress) {
+          // Not linked here: say what the server sees (counts and the chain check only).
+          const server = exchangeStatus && exchangeStatus.accountPerps;
+          $('#ovPerps').textContent = 'not linked';
+          $('#ovPerpsSub').textContent = server && server.linked
+            ? `on the server: ${server.positions === null ? '?' : server.positions} open${server.chain ? ` · chain ${server.chain.status === 'reconciled' ? '✓ reconciled' : server.chain.status}` : ''} · link here to see the value`
+            : 'link a public 0x address in the wallet panel (read-only)';
+          return;
+        }
         if (!perpsRead) { $('#ovPerps').textContent = 'reading…'; $('#ovPerpsSub').textContent = `${shortHex(perpsAddress)} · reading Hyperliquid`; return; }
         const account = perpsRead.account;
         const pnl = account.positions.reduce((sum, position) => sum + position.pnl, 0);
@@ -1480,9 +1501,51 @@
         perpsAddress = null;
         try { localStorage.removeItem(PERPS_KEY); } catch (error) { /* ignore */ }
         showPerpsForm('Unlinked: the address was removed from this device.');
+        updateShortcut();
       });
       refreshPerps();
       setInterval(() => { if (perpsAddress && !document.hidden) refreshPerps(); }, 60000);
+
+      // ---------- the two wallets together ----------
+      function renderRealTotal() {
+        const both = walletAddress && perpsAddress && walletVerified && perpsRead;
+        $('#ovRealTotal').hidden = !both;
+        if (both) $('#ovRealTotal').textContent = `Both wallets: ${formatMoney(walletVerified.total + perpsRead.account.accountValue + (perpsRead.account.spotUsdc || 0))} (Solana ${formatMoney(walletVerified.total)} + perps ${formatMoney(perpsRead.account.accountValue + (perpsRead.account.spotUsdc || 0))})`;
+      }
+      function updateShortcut() {
+        $('#wShortcut').hidden = !accountBox || !!(walletAddress && perpsAddress);
+      }
+      /** Links the PUBLIC addresses from the unlocked account on this device (only where none is linked yet). */
+      function linkFromSnapshot(addresses) {
+        const done = [];
+        if (!addresses) return done;
+        const solana = MetyuWallet.normaliseAddress(addresses.solana || '');
+        if (!walletAddress && solana) {
+          walletAddress = solana;
+          try { localStorage.setItem(WALLET_KEY, solana); } catch (error) { /* this session only */ }
+          refreshWallet();
+          done.push('the Solana wallet');
+        }
+        const hyper = MetyuWallet.hyperliquidAddressOf(addresses.hyperliquid || '');
+        if (!perpsAddress && hyper) {
+          perpsAddress = hyper;
+          try { localStorage.setItem(PERPS_KEY, hyper); } catch (error) { /* this session only */ }
+          refreshPerps();
+          done.push('the Fomo perps account');
+        }
+        updateShortcut();
+        return done;
+      }
+      // "Link →" on the overview: open all panels and put the cursor in the right field.
+      for (const id of ['#ovWalletLink', '#ovPerpsLink']) {
+        $(id).addEventListener('click', event => {
+          if (document.body.classList.contains('compact')) $('#layoutBtn').click();
+          const field = $(`#${event.currentTarget.dataset.go}`);
+          const target = !$('#accountPanel').hidden && $('#acBody').hidden ? $('#walletPanel') : field;
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (target === field) field.focus({ preventScroll: true });
+        });
+      }
 
       // ---------- render ----------
       function spark(values, cls) {
@@ -1973,6 +2036,8 @@
         $('#wApprovals').className = `note ${approvals > 0 ? 'negative' : 'sec-ok'}`;
         $('#wApprovals').textContent = approvals === null ? '' : approvals > 0 ? `⚠ ${approvals} open token approval(s) found by the agent's security check` : `✓ no open token approvals (security check by the agent, ${security.checkedAt ? ago(Date.now() - Date.parse(security.checkedAt)) + ' ago' : 'recently'})`;
         // The REAL wallet first, kept apart from the virtual figures below.
+        $('#ovWalletLink').hidden = !!walletAddress;
+        renderPerpsLine();
         if (!walletAddress) {
           $('#ovWallet').textContent = 'not linked';
           $('#ovWalletSub').textContent = 'link a public address in the wallet panel (read-only)';

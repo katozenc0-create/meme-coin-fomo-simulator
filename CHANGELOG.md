@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.27.0: the Live Board shows both real wallets
+
+- The overview now always shows both real wallets: **1 · Main wallet (Solana)** and **2 · Fomo perps (Hyperliquid)**. When both are read, it also shows their combined total. A line that is not linked has a **Link →** button. It opens all panels and puts the cursor in the right field.
+- **One-step linking.** The sealed account snapshot now carries the two public addresses, inside the encrypted box only. Unlocking **My account** with the board passphrase links both wallets on the device. They are kept in that browser only, as with linking by hand.
+- Before the perps account is linked on the device, its line shows what the server sees: the open-position count and the chain check (for example "0 open · chain ✓ reconciled"). The status carries `accountPerps` for this, with counts and the chain status only: no address and no amount.
+- Service worker cache `metyu-shell-v12`.
+
 ## 2.26.1: lesson of 3 Dec: the profit lock gets a 0.5R step, and the incident becomes a test
 
 - Replaying the real 3 Dec incident showed that the 0.75R/1R lock saved only 2 of the 5 trades. The other three peaked at 0.62–0.73R on closes.

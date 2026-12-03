@@ -587,3 +587,20 @@ test('chain verification: the money identity to the cent, Metyu fills by client 
   const source = require('node:fs').readFileSync(require.resolve('../metyu-verify.js'), 'utf8');
   assert.ok(!/\/exchange|sign|privateKey/i.test(source.replace(/never \/exchange, never a key/, '')), 'no order or signing path');
 });
+
+test('the two wallet addresses ride inside the sealed box only, so the board can link both after unlocking', async () => {
+  const HYPER = '0x' + 'ab'.repeat(20);
+  const provider = A.providerFromEnv({ SOLANA_WALLET_ADDRESS: WALLET, HYPERLIQUID_ADDRESS: HYPER });
+  assert.equal(provider.address, WALLET);
+  assert.equal(provider.perpsAddress, HYPER);
+  const stub = { ...provider, balances: async () => [], approvals: async () => [], perps: async () => ({ accountValue: 0, spotUsdc: 0, withdrawable: 0, positions: [], agents: [] }), chain: undefined };
+  const { box, publicInfo, snapshot } = await A.syncAccount({ provider: stub, passphrase: PASS, getJson: async () => ({}), now: () => 0 });
+  assert.deepEqual(snapshot.addresses, { solana: WALLET, hyperliquid: HYPER });
+  assert.deepEqual((await Vault.open(box, PASS)).addresses, { solana: WALLET, hyperliquid: HYPER });
+  const pub = JSON.stringify(publicInfo);
+  assert.ok(!pub.includes(WALLET) && !pub.includes(HYPER) && !JSON.stringify(box).includes(HYPER), 'never in public');
+  // A perps-only link carries just its own address.
+  const alone = A.providerFromEnv({ HYPERLIQUID_ADDRESS: HYPER });
+  const only = await A.syncAccount({ provider: { ...alone, perps: stub.perps, chain: undefined }, passphrase: PASS, getJson: async () => ({}), now: () => 0 });
+  assert.deepEqual(only.snapshot.addresses, { hyperliquid: HYPER });
+});
