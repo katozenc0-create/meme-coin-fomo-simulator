@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.29.0: super agent, phase 3: the economic calendar (quiet around the Fed)
+
+- **Research** (`research/events.js`, pre-registered and committed before any result). The source is the Federal Reserve's own FOMC calendar. No new position is taken from 24 h before a statement to 6 h after it. The rule was run once over 2 years: 16 statements, 30 coins, both tiers, through the engine's walk-forward.
+- **Result.** Every positive strategy improved in both tiers, but only slightly (+0.004 to +0.009R). Out of sample, the trades that were held through a statement averaged **−0.21R** (191 trades), against −0.06R for all the others.
+- **Adopted as one shared entry rule**, applied the same way in training (`backtest`, `events: true`) and live. The rule's own wording would have added five filtered copies of the strategies, which would have grown the gate's family from 18 to 28 tests. That bloat is avoided, so `familySize` stays 18.
+- `FOMC_STATEMENTS` holds 2021–2027 from the Fed page, in UTC with US daylight saving. `eventNear` and `nextEvent` are new. Live signals inside the window are logged as WATCH and skipped. `status.events` shows `next`, `quietNow` and `knownUntil`, and so does the daily report. The steward adds each new year when the Fed publishes it (docs/STEWARD.md).
+- **CPI is not covered.** bls.gov refuses automated readers (HTTP 403), so CPI release dates have no checkable source yet.
+
 ## 2.28.1: a simpler Live Board (the owner's choice)
 
 - The simple board, which is the default, now shows only:
