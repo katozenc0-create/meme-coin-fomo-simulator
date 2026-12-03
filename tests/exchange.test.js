@@ -168,19 +168,34 @@ test('replayPosition: stop, take profit, gap fills, stop-first on a wide bar, an
   assert.equal(X.replayPosition({ ...position, openedAt: 10 * H }, [bar(0, 100, 100, 90, 95)], { costs }).exit, null);
 });
 
-test('replayPosition moves the stop to break-even, then trails it; liquidation comes first if closer', () => {
+test('replayPosition moves the stop to break-even, then trails it; liquidation comes first if closer (ATR trail alone)', () => {
   const costs = { ...X.COSTS, slippage: 0 };
   const position = openLong({ target: 200, atr: 1 });
   const run = [bar(0, 100, 101.7, 99.9, 101.6), bar(H, 101.6, 105, 101.5, 105)];
-  const result = X.replayPosition(position, run, { costs });
+  const result = X.replayPosition(position, run, { costs, profitLock: [] });
   assert.equal(result.exit, null);
   close(result.stop, 105 - 2.5, 1e-9);
-  const back = X.replayPosition(position, [...run, bar(2 * H, 105, 105, 102, 102.2)], { costs });
+  const back = X.replayPosition(position, [...run, bar(2 * H, 105, 105, 102, 102.2)], { costs, profitLock: [] });
   assert.deepEqual(back.exit, { price: 102.5, at: 2 * H, reason: 'trailing stop' });
-  const even = X.replayPosition(position, [bar(0, 100, 101.6, 99.9, 101.5)], { costs });
+  const even = X.replayPosition(position, [bar(0, 100, 101.6, 99.9, 101.5)], { costs, profitLock: [] });
   close(even.stop, 100, 1e-9);
   const risky = { ...position, liquidation: 99, initialStop: 98 };
-  assert.equal(X.replayPosition(risky, [bar(0, 100, 100, 97, 97.5)], { costs }).exit.reason, 'liquidated');
+  assert.equal(X.replayPosition(risky, [bar(0, 100, 100, 97, 97.5)], { costs, profitLock: [] }).exit.reason, 'liquidated');
+});
+
+test('profit lock: a trade 0.75R in profit cannot close below +0.25R, at 1R not below +0.5R', () => {
+  const costs = { ...X.COSTS, slippage: 0 };
+  // Risk 2 (entry 100, stop 98), a wide ATR so the ATR trail stays out of the way.
+  const position = openLong({ target: 200, atr: 10 });
+  assert.equal(position.initialStop, 98);
+  const at08 = X.replayPosition(position, [bar(0, 100, 101.7, 99.9, 101.6)], { costs });
+  close(at08.stop, 100.5, 1e-9);                                    // best close +0.8R: stop at +0.25R
+  const at11 = X.replayPosition(position, [bar(0, 100, 102.3, 99.9, 102.2)], { costs });
+  close(at11.stop, 101, 1e-9);                                      // best close +1.1R: stop at +0.5R
+  const back = X.replayPosition(position, [bar(0, 100, 102.3, 99.9, 102.2), bar(H, 102.2, 102.2, 99, 99.5)], { costs });
+  assert.deepEqual(back.exit, { price: 101, at: H, reason: 'trailing stop' }, 'the reversal is stopped at +0.5R, not at zero');
+  assert.equal(X.replayPosition(position, [bar(0, 100, 101.4, 99.9, 101.3)], { costs }).stop, 98, 'below 0.75R nothing is locked');
+  assert.deepEqual(X.RULES.profitLock.map(l => [l.atR, l.lockR]), [[1, .5], [.75, .25]]);
 });
 
 // ---------- backtest, evidence, training ----------
@@ -417,16 +432,16 @@ test('forward evidence, public status with charts, persistence and CLI options',
 test('replayPosition resumes from saved progress and never trails on a forming bar', () => {
   const costs = { ...X.COSTS, slippage: 0 };
   const position = openLong({ target: 200, atr: 1 });
-  const first = X.replayPosition(position, [bar(0, 100, 101.7, 99.9, 101.6)], { costs });
+  const first = X.replayPosition(position, [bar(0, 100, 101.7, 99.9, 101.6)], { costs, profitLock: [] });
   close(first.stop, 100, 1e-9);
   assert.equal(first.best, 101.6);
   // Resume: the saved stop/best carry over; bars before checkedUntil are skipped.
   const resumed = { ...position, stop: first.stop, best: first.best, checkedUntil: H };
-  assert.equal(X.replayPosition(resumed, [bar(0, 100, 100, 90, 95), bar(H, 101.6, 101.7, 100.5, 101)], { costs }).exit, null, 'the old bar is not replayed');
-  assert.equal(X.replayPosition(resumed, [bar(H, 101.6, 101.7, 99.8, 100.2)], { costs }).exit.reason, 'trailing stop', 'the break-even stop holds after resuming');
-  const forming = X.replayPosition(position, [bar(0, 100, 106, 99.9, 105.9)], { costs, trail: false });
+  assert.equal(X.replayPosition(resumed, [bar(0, 100, 100, 90, 95), bar(H, 101.6, 101.7, 100.5, 101)], { costs, profitLock: [] }).exit, null, 'the old bar is not replayed');
+  assert.equal(X.replayPosition(resumed, [bar(H, 101.6, 101.7, 99.8, 100.2)], { costs, profitLock: [] }).exit.reason, 'trailing stop', 'the break-even stop holds after resuming');
+  const forming = X.replayPosition(position, [bar(0, 100, 106, 99.9, 105.9)], { costs, trail: false, profitLock: [] });
   assert.equal(forming.stop, position.initialStop, 'an unfinished bar does not move the stop');
-  assert.equal(X.replayPosition(position, [bar(0, 100, 100.2, 97.9, 98)], { costs, trail: false }).exit.reason, 'stop loss', 'but a stop hit in it counts');
+  assert.equal(X.replayPosition(position, [bar(0, 100, 100.2, 97.9, 98)], { costs, trail: false, profitLock: [] }).exit.reason, 'stop loss', 'but a stop hit in it counts');
 });
 
 test('real-time manage: 1-minute exits, a forming-minute stop hit, and a 15-minute gap fill', async () => {

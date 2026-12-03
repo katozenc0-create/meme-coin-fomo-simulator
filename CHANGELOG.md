@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.25.0: profit lock
+
+- New exit rule `RULES.profitLock`. When a trade's best close reaches +0.75R in profit, the stop moves to +0.25R; at +1R it moves to +0.5R. A trade that was well in profit no longer closes at zero.
+- On 3 Dec, five shorts that had been $18–32 in profit closed at about zero. The ATR trail kept the stop at the entry price until a trade gained more than 2.5 ATR.
+- On the 2-year training window the lock changed the mean by −0.001R (neutral). It applies the same way in backtests, the gate and live paper trading, and the ATR trail still runs on top of it. Details in `research/README.md`.
+
 ## 2.24.1: profit given back, measured
 
 - Every closed crypto trade records `peakR`: its best close while open, in R.
