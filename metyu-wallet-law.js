@@ -36,6 +36,21 @@ const ACCOUNTS = Object.freeze({
   hyperliquid: Object.freeze({ label: 'Hyperliquid perps account', network: 'Hyperliquid' })
 });
 const ASSETS = Object.freeze(['USDC']);
+// How the owner moves money between two accounts. Fomo holds the Solana wallet AND the Hyperliquid
+// perps account under one login, so a send from one to the other is refused ("same account", the
+// owner, 3 Dec 2026); the app's own Perps → Deposit moves it instead.
+const ROUTES = Object.freeze({
+  'fomo>hyperliquid': Object.freeze({ inApp: true, steps: Object.freeze([
+    'Open the Fomo app yourself, on your own phone. Metyu cannot open it.',
+    'Go to the Perps section and tap Deposit. Do not use Send: Fomo refuses a send to your own account.',
+    'Enter {amount} {asset}, check the amount and any fee on the confirmation screen, then confirm it yourself.'
+  ]) }),
+  'hyperliquid>fomo': Object.freeze({ inApp: true, steps: Object.freeze([
+    'Open the Fomo app yourself, on your own phone. Metyu cannot open it.',
+    'Go to the Perps section and use its own option to move funds back to your wallet (often called Withdraw). Do not use Send.',
+    'Enter {amount} {asset}, check the amount and any fee on the confirmation screen, then confirm it yourself.'
+  ]) })
+});
 // Real-money plan step 8: the dedicated Hyperliquid account holds at most $100 (LIVE_LIMITS.maxOpenUsd).
 const HYPERLIQUID_CAP_USD = 100;
 const TICKET_TTL_MS = 24 * 3600000;
@@ -84,9 +99,11 @@ function transferTicket({ from, to, asset = 'USDC', amount, command } = {}, { li
       status: 'awaiting-owner-approval', signer: 'owner', metyuCanSign: false, sent: 0,
       steps: [
         `Approve this ticket by writing: "onaylıyorum ${id}" (valid until ${new Date(now + TICKET_TTL_MS).toISOString().slice(0, 16).replace('T', ' ')} UTC).`,
-        `Open ${src.label} yourself, on your own phone. Metyu cannot open it.`,
-        `Send ${fields.amount} ${asset} to your ${dst.label}. Check that the receiving address is the one you linked to Metyu; copy it from your own app, never from a message or a web page.`,
-        `Check the network (${src.network} → ${dst.network}) and the fee on the confirmation screen, then sign it yourself.`,
+        ...(ROUTES[`${from}>${to}`] ? ROUTES[`${from}>${to}`].steps.map(step => step.replace('{amount}', fields.amount).replace('{asset}', asset)) : [
+          `Open ${src.label} yourself, on your own phone. Metyu cannot open it.`,
+          `Send ${fields.amount} ${asset} to your ${dst.label}. Check that the receiving address is the one you linked to Metyu; copy it from your own app, never from a message or a web page.`,
+          `Check the network (${src.network} → ${dst.network}) and the fee on the confirmation screen, then sign it yourself.`
+        ]),
         'Metyu confirms the arrival read-only from the chain on its next account sync.'
       ]
     }
@@ -127,4 +144,4 @@ function lawCheck({ account = null, codeClean = true, now = Date.now(), withdraw
   return { version: WALLET_LAW.version, ok: !alerts.length, alerts, notes, metyuCanMoveMoney: false };
 }
 
-module.exports = { WALLET_LAW, ACCOUNTS, ASSETS, HYPERLIQUID_CAP_USD, TICKET_TTL_MS, MOVE_PATTERNS, transferTicket, approveTicket, lawCheck };
+module.exports = { WALLET_LAW, ACCOUNTS, ASSETS, ROUTES, HYPERLIQUID_CAP_USD, TICKET_TTL_MS, MOVE_PATTERNS, transferTicket, approveTicket, lawCheck };
