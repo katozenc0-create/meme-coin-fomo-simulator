@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.24.0: a market-regime filter for the 4h trend (learning candidate)
+
+- New strategy `trend4hCalm`: the 4h trend pullback, skipped while Bitcoin's 4-hour trend reads "range".
+- On the training window it improved the 4h trend in both tiers: core −0.06 → −0.02R, satellite −0.04 → +0.05R. The same filter made the breakout worse and the 1h trend only less negative; both stay unfiltered.
+- It was chosen after seeing that window, so it trades in the learning book only, until its own gate decides on forward trades.
+- `familySize` 10 → 12: the gate's correction now covers 6 strategies in 2 tiers. Details in `research/README.md`.
+
 ## 2.23.1: one-page real-money readiness
 
 - `docs/REAL-MONEY-READINESS.md` lists:
