@@ -93,6 +93,8 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
     lines.push('## Prediction markets (virtual money)');
     lines.push(`- Realized ${money(polymarket.account.realized)}, ${polymarket.positions.length} open, ${closed.length} closed in 24 h`);
     if (gate) lines.push(`- Evidence gate ${gate.open ? 'OPEN' : 'closed'}: ${gate.trades} out-of-sample trades, mean ${(gate.meanReturn * 100).toFixed(1)}%`);
+    const hold = polymarket.holdCheck;
+    if (hold) lines.push(`- Hold check (information only): ${hold.resolved}/${hold.needed} early exits resolved${hold.resolved ? `, exits ${money(hold.actualPnl)} vs held ${money(hold.holdPnl)}` : ''}, ${hold.pending} waiting · ${hold.verdict}`);
     lines.push('');
   }
   return lines.join('\n');

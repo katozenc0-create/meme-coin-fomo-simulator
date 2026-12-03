@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.32.0: Polymarket hold check: early exits against holding to resolution (information only)
+
+- Every Polymarket position closed before its market resolved (stop, edge gone, kill-switch, liquidation) is now remembered. When its market resolves, the agent records what holding would have paid next to what the exit made, and logs a `HOLD-CHECK` line.
+- `status.holdCheck` and the daily report show the totals and a bootstrap 95% interval of the difference per $1 of margin. The verdict stays `collecting` until 30 early exits have resolved.
+- Nothing trades on it: the exit rules are unchanged, and a test checks that the check moves no money and no position. The pre-registered test is in `research/README.md`.
+- Polymarket history entries now carry the market `id`.
+- **Why.** A one-off look on 3 Dec 2026 found 10 resolved early exits: −$593 as exited, −$400 had they been held. The difference came from 3 trades, and the exits also cut 4 losers that got worse. That is too few to decide, so the agent now collects the evidence itself.
+
 ## 2.31.0: super agent, phase 5: news (GDELT), information only, recorded for a future test
 
 - The agent reads GDELT every hour, with two requests spaced 6 s apart, as GDELT asks: the average tone of English crypto news over 24 h, and the five latest headlines.
