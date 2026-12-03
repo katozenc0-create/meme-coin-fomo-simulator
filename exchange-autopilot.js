@@ -607,6 +607,12 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
         const params = trained ? trained.params : strategies[name].grid[0];
         const signal = strategies[name].signal(candles, ind, candles.length - 1, params, context);
         if (!signal) continue;
+        // The economic calendar: no new position around an FOMC statement (the same rule as in training).
+        const event = X.eventNear(bar.t + Number(tf) * HOUR);
+        if (event !== null) {
+          say('WATCH', `${symbol} ${signal.side} (${name}): FOMC statement ${new Date(event).toISOString().slice(0, 16).replace('T', ' ')} UTC, no new positions from 24 h before to 6 h after`);
+          continue;
+        }
         signals += 1;
         const review = X.liveReview(state.history, name, rules, tier);
         const gateOpen = !!(trained && trained.gate.open) && !review.demoted;
@@ -726,6 +732,12 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     } : null,
     health: healthOf(state, now),
     market: market ? { ...market, since: market.since ? new Date(market.since).toISOString() : null } : null,
+    // The economic calendar: the next FOMC statement, whether entries are paused now, and how far the calendar goes.
+    events: (() => {
+      const next = X.nextEvent(now);
+      const last = X.FOMC_STATEMENTS[X.FOMC_STATEMENTS.length - 1];
+      return { next: next ? new Date(next).toISOString() : null, quietNow: X.eventNear(now) !== null, knownUntil: new Date(last).toISOString().slice(0, 10) };
+    })(),
     // The crowding filter's data: how many coins have their funding history filled.
     crowd: state.crowd || null,
     // The crypto Fear & Greed index: the last complete day (what the strategies use) and its date.

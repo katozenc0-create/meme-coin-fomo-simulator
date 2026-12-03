@@ -1013,6 +1013,43 @@ test('the agent fills the funding history a few requests per tick, keeps it in a
   assert.deepEqual(asked, []);
 });
 
+test('economic calendar: the Fed calendar in UTC, the quiet window, and the same rule in training and live', async () => {
+  const iso = t => new Date(t).toISOString().slice(0, 16);
+  assert.equal(X.FOMC_STATEMENTS.length, 56, '2021-2027, 8 a year');
+  assert.ok(X.FOMC_STATEMENTS.every((t, k) => Number.isFinite(t) && (k === 0 || t > X.FOMC_STATEMENTS[k - 1])), 'valid and sorted');
+  // 14:00 New York time: 18:00 UTC in summer time, 19:00 UTC in winter (2024: DST ended 3 Nov).
+  assert.ok(X.FOMC_STATEMENTS.some(t => iso(t) === '2024-11-07T19:00'));
+  assert.ok(X.FOMC_STATEMENTS.some(t => iso(t) === '2025-06-18T18:00'));
+  const dec = Date.parse('2026-12-09T19:00Z');
+  assert.equal(iso(X.nextEvent(Date.parse('2026-12-04T00:00Z'))), '2026-12-09T19:00');
+  assert.equal(X.eventNear(dec - 24 * H - 1), null, 'just before the window');
+  assert.equal(X.eventNear(dec - 24 * H), dec);
+  assert.equal(X.eventNear(dec + 6 * H), dec);
+  assert.equal(X.eventNear(dec + 6 * H + 1), null, 'just after the window');
+  // Training: a strategy that always signals takes no entry whose decision falls in the window.
+  const candles = synthBars(t => 100 + 3 * Math.sin(t / H / 5), { from: dec - 400 * H, to: dec + 200 * H, interval: H, now: dec + 200 * H });
+  const ind = X.computeIndicators(candles);
+  const always = X.STRATEGIES.trend;
+  const saved = always.signal;
+  always.signal = (c, d, i) => ({ side: 'LONG', stop: c[i].c * .98, target: c[i].c * 1.03, reason: 'test' });
+  try {
+    const on = X.backtest(candles, 'trend', {}, { ind });
+    const off = X.backtest(candles, 'trend', {}, { ind, events: false });
+    assert.ok(on.every(trade => X.eventNear(trade.openedAt) === null), 'no entry opened inside the window');
+    assert.ok(off.some(trade => X.eventNear(trade.openedAt) !== null), 'without the calendar some would be');
+  } finally { always.signal = saved; }
+  // Live: inside the window the signal is logged and skipped; after it, the same signal opens.
+  const wave = (sym, t) => 100 + 2 * Math.sin(t / H / 4);
+  const inside = setup({ priceOf: wave, model: { ...UNDECIDED, trainedAt: dec }, start: dec - 10 * H + 7 * 60000 });
+  await inside.pilot.tick();
+  assert.equal(Object.keys(inside.state.positions).length, 0);
+  assert.match(inside.state.log.find(l => l.kind === 'WATCH').text, /FOMC statement 2026-12-09 19:00 UTC, no new positions from 24 h before to 6 h after/);
+  assert.deepEqual(statusOf(inside.state, { now: dec - 10 * H }).events, { next: '2026-12-09T19:00:00.000Z', quietNow: true, knownUntil: '2027-11-17' });
+  const after = setup({ priceOf: wave, model: { ...UNDECIDED, trainedAt: dec + 8 * H }, start: dec + 8 * H + 7 * 60000 });
+  await after.pilot.tick();
+  assert.equal(Object.keys(after.state.positions).length, 1, 'after the window: business as usual');
+});
+
 // ---------- lessons (docs/LESSONS.md): incidents replayed, so they cannot come back ----------
 test('lesson 3 Dec 2026: the five shorts that were in profit at 12:00 UTC no longer close at zero', () => {
   const incident = require('./fixtures/incident-2026-12-03.json');

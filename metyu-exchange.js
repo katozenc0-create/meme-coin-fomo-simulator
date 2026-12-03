@@ -668,6 +668,30 @@
     }
     return found;
   }
+  // ---------- the economic calendar: FOMC statements (research/events.js) ----------
+  // The Federal Reserve's own calendar (federalreserve.gov/monetarypolicy/fomccalendars.htm): the
+  // statement at 14:00 New York time on each meeting's last day, in UTC. Published about a year ahead:
+  // the steward adds the next year when the Fed posts it (status.events.knownUntil says how far it goes).
+  const FOMC_STATEMENTS = Object.freeze([
+    '2021-01-27T19:00Z', '2021-03-17T18:00Z', '2021-04-28T18:00Z', '2021-06-16T18:00Z', '2021-07-28T18:00Z', '2021-09-22T18:00Z', '2021-11-03T18:00Z', '2021-12-15T19:00Z',
+    '2022-01-26T19:00Z', '2022-03-16T18:00Z', '2022-05-04T18:00Z', '2022-06-15T18:00Z', '2022-07-27T18:00Z', '2022-09-21T18:00Z', '2022-11-02T18:00Z', '2022-12-14T19:00Z',
+    '2023-02-01T19:00Z', '2023-03-22T18:00Z', '2023-05-03T18:00Z', '2023-06-14T18:00Z', '2023-07-26T18:00Z', '2023-09-20T18:00Z', '2023-11-01T18:00Z', '2023-12-13T19:00Z',
+    '2024-01-31T19:00Z', '2024-03-20T18:00Z', '2024-05-01T18:00Z', '2024-06-12T18:00Z', '2024-07-31T18:00Z', '2024-09-18T18:00Z', '2024-11-07T19:00Z', '2024-12-18T19:00Z',
+    '2025-01-29T19:00Z', '2025-03-19T18:00Z', '2025-05-07T18:00Z', '2025-06-18T18:00Z', '2025-07-30T18:00Z', '2025-09-17T18:00Z', '2025-10-29T18:00Z', '2025-12-10T19:00Z',
+    '2026-01-28T19:00Z', '2026-03-18T18:00Z', '2026-04-29T18:00Z', '2026-06-17T18:00Z', '2026-07-29T18:00Z', '2026-09-16T18:00Z', '2026-10-28T18:00Z', '2026-12-09T19:00Z',
+    '2027-01-27T19:00Z', '2027-03-17T18:00Z', '2027-04-28T18:00Z', '2027-06-09T18:00Z', '2027-07-28T18:00Z', '2027-09-15T18:00Z', '2027-10-27T18:00Z', '2027-11-17T19:00Z'
+  ].map(iso => Date.parse(iso)));
+  // No new position from 24 h before a statement to 6 h after (pre-registered, 4 Dec 2026). Over 2
+  // years it lifted all five positive strategies in both tiers, slightly (+0.004 to +0.009R), and
+  // trades held through a statement averaged -0.21R against -0.06R for the rest (191 vs 10,379).
+  const EVENT_WINDOW = Object.freeze({ before: 24 * HOUR, after: 6 * HOUR });
+  /** The FOMC statement whose quiet window contains t (ms), or null. */
+  function eventNear(t) {
+    for (const at of FOMC_STATEMENTS) if (t >= at - EVENT_WINDOW.before && t <= at + EVENT_WINDOW.after) return at;
+    return null;
+  }
+  const nextEvent = t => FOMC_STATEMENTS.find(at => at + EVENT_WINDOW.after >= t) || null;
+
   // ---------- the crowd: Hyperliquid's hourly funding (research/crowding.js) ----------
   /** Mean hourly funding over the 24 hours before t, from sorted [time, rate] rows; null with fewer than 12 hours. */
   function fundingMeanAt(rows, t) {
@@ -849,14 +873,15 @@
    * enters at bar i+1's open; then replayPosition decides the exit on the bars after that. One
    * position at a time. Returns the trades with their R multiple (P&L / risk) after costs.
    */
-  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null, funding = null, profitLock = RULES.profitLock } = {}) {
+  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null, funding = null, profitLock = RULES.profitLock, events = true } = {}) {
     const strategy = STRATEGIES[strategyName];
     const context = marketContext(market, mood, funding);
+    const tfMs = timeframeOf(strategyName) * HOUR;
     const trades = [];
     let i = Math.max(from, WARMUP);
     while (i < to - 1) {
       const signal = strategy.signal(candles, ind, i, params, context);
-      if (!signal) { i += 1; continue; }
+      if (!signal || (events && eventNear(candles[i].t + tfMs) !== null)) { i += 1; continue; }
       const next = candles[i + 1];
       // Re-anchor the stop and target to the next bar's open (the real entry), keeping the distances.
       const shift = next.o - candles[i].c;
@@ -1092,7 +1117,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

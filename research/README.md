@@ -372,3 +372,34 @@ On these three weeks, closing everything at +1R would have moved the mean from �
 - Two filtered strategies met the rule and join as learning candidates: `emaCross4hCrowd` and `trend4hCalmCrowd`. Every interval still includes zero.
 - The first run had a bug: `trend4hCalm` calls `trend`, and the research wrapper filtered both. It was fixed, and the corrected numbers above match the engine's own `X.train` exactly. The candidates were the same both times.
 - Open interest has no public history on Hyperliquid, so it cannot be tested this way. It stays out until it has a record.
+
+## Crypto: the economic calendar: quiet around FOMC statements (4 Dec 2026, adopted as one entry rule)
+
+**Why.** This is the super-agent roadmap, phase 3: the macro calendar. The Federal Reserve publishes its meeting dates a year ahead (federalreserve.gov, read 4 Dec 2026: 2021–2027). The CPI schedule on bls.gov refuses automated readers (HTTP 403), so CPI is not covered.
+
+**Pre-registered** (`research/events.js`, committed before any result):
+- No new position whose decision falls from 24 h before an FOMC statement to 6 h after it. The statement is at 14:00 New York time on the meeting's last day.
+- Each strategy is run plain and filtered, with the same bars, costs, mood and funding.
+- Adoption rule: better AND positive in both tiers.
+- A descriptive comparison of trades held through a statement.
+- Low power was expected: 16 statements in the window, about 3% of the hours.
+
+**Out of sample, plain → filtered:**
+
+| Strategy | Core | Satellite |
+|---|---|---|
+| emaCross4h | +0.025 → +0.029R | +0.048 → +0.052R |
+| trend4hCalm | +0.001 → +0.008R | +0.037 → +0.041R |
+| emaCross4hMood | +0.098 → +0.107R | +0.076 → +0.082R |
+| emaCross4hCrowd | +0.042 → +0.043R | +0.068 → +0.073R |
+| trend4hCalmCrowd | +0.034 → +0.043R | +0.075 → +0.080R |
+| trend / breakout / reversion / trend4h | 13 of 16 other cells better, 2 equal, 1 worse (trend4h core −0.001R) | |
+
+**Held through a statement (plain run):**
+- 191 trades, mean **−0.21R**, and 31% were stopped near −1R;
+- all others: 10,379 trades, mean −0.06R, and 37% were stopped near −1R.
+
+**Verdict.**
+- All five positive strategies passed the rule. The gain is small but consistent, and holding through the Fed is clearly costly.
+- The rule was adopted as **one shared entry rule** instead of five filtered copies. Five copies would have grown the gate's family to 28 tests, a large cost for a +0.005R effect. Training and live apply the identical rule (`events: true` in `backtest`), and the engine reproduces the filtered column above exactly.
+- Open positions are not closed before a statement. That would be a new exit rule, and it needs its own pre-registered test.
