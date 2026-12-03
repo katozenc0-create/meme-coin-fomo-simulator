@@ -175,7 +175,11 @@ The real-money record is trusted only when the chain confirms it. Metyu's own le
 - Transaction hashes, amounts and addresses stay in the sealed box, readable only with the owner's passphrase.
 
 **When it is built**
-- The **verifier** reads public data only and computes. It is built **with step 8**, when the dedicated account exists. It can be tested earlier against recorded chain answers (fixtures) and the existing read-only Fomo perps link, sending nothing.
+- The **verifier** reads public data only and computes. **Built 3 Dec 2026** (`metyu-verify.js`) and running in **observe** mode on the owner's read-only Fomo perps link. It checks:
+  - the money identity, to the cent;
+  - the fills, matched by client order id (none from Metyu yet);
+  - deposits and withdrawals.
+  It reports `reconciled`, `difference` or `partial`, where partial means a history longer than Hyperliquid returns, or an entry it cannot classify. It never guesses. The terms are sealed; only the status and counts are public (`account-public.json` → `perps.chain`, and the daily report). With the dedicated account (step 8) it switches to **enforce**, and the adapter (step 9) stops on any mismatch.
 - **Step 10 (the first real order) does not start until the verifier has passed on the funded, empty account**: deposit matched to the Fomo wallet, identity holding at $0.00.
 - Stage 2 requires zero mismatches over its 30+ real trades.
 
