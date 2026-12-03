@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.33.0: the wallet law
+
+The owner adopted the wallet law for the whole ecosystem (`docs/WALLET-LAW.md`):
+1. Deposits and withdrawals are the owner's only.
+2. Wallet security, links between accounts, and transfers from one to another are Metyu's job, on the owner's command and approval.
+
+- **`metyu-wallet-law.js`:** the law's two articles, `MOVE_PATTERNS`, `transferTicket`, `approveTicket` and `lawCheck`.
+- **Preflight:** a new code check, `wallet-law`. CI fails if code that could move money appears: Hyperliquid fund actions, `approveAgent`, Solana transfer instructions or wallet send calls.
+- **Transfer tickets** (`scripts/transfer-ticket.js`):
+  - only between the owner's linked accounts (Fomo ↔ Hyperliquid), in USDC, at most $100 into the dedicated Hyperliquid account;
+  - made only on the owner's command, approved only by `onaylıyorum <id>` within 24 h;
+  - always `sent: 0`: the owner signs in their own app.
+- **Chain verifier:** it now publishes the time of the last deposit and the last withdrawal (times, never amounts).
+- **Watchdog:** it alerts the owner for 24 h after any withdrawal from the perps account.
+- **Daily report:** a "Wallet law" line.
+- CLAUDE.md, SECURITY.md, STEWARD.md and the readiness page record the law.
+
 ## 2.32.0: Polymarket hold check: early exits against holding to resolution (information only)
 
 - Every Polymarket position closed before its market resolved (stop, edge gone, kill-switch, liquidation) is now remembered. When its market resolves, the agent records what holding would have paid next to what the exit made, and logs a `HOLD-CHECK` line.

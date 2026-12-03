@@ -19,6 +19,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const X = require('../metyu-exchange.js');
 const W = require('../metyu-wallet.js');
+const Law = require('../metyu-wallet-law.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const HOUR = 3600000;
@@ -36,7 +37,7 @@ const SECRET_PATTERNS = [
   [/\bsk_live_[A-Za-z0-9]{16,}/, 'a live API secret']
 ];
 // Tests carry fake secrets on purpose (to prove the board wipes them); this file names the patterns.
-const SKIP = file => /^(tests|research|docs)\//.test(file) || /\.(md|png|svg|ico|webmanifest)$/.test(file) || file === 'scripts/preflight-live.js';
+const SKIP = file => /^(tests|research|docs)\//.test(file) || /\.(md|png|svg|ico|webmanifest)$/.test(file) || file === 'scripts/preflight-live.js' || file === 'metyu-wallet-law.js';
 
 function trackedFiles(root = ROOT) {
   try { return execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean); } catch { return []; }
@@ -50,6 +51,7 @@ function codeChecks({ root = ROOT, files = null } = {}) {
   const hits = (patterns, label) => Object.entries(sources).flatMap(([file, text]) => text.split('\n').flatMap((line, i) =>
     patterns.filter(([pattern]) => pattern.test(line)).map(([, what]) => `${file}:${i + 1}${what ? ` (${what})` : ''}`))).slice(0, 10);
   const orderHits = hits(ORDER_PATTERNS.map(pattern => [pattern, '']));
+  const moveHits = hits(Law.MOVE_PATTERNS.map(pattern => [pattern, '']));
   const secretHits = hits(SECRET_PATTERNS);
   // A recovery phrase or private key written into a source file (the board's own detector).
   const phraseHits = Object.entries(sources).flatMap(([file, text]) => [...text.matchAll(/['"`]([^'"`\n]{40,400})['"`]/g)]
@@ -57,6 +59,7 @@ function codeChecks({ root = ROOT, files = null } = {}) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   return [
     { id: 'no-order-code', ok: !orderHits.length, text: orderHits.length ? `order or signing code found: ${orderHits.join(', ')}` : `no order, cancel, withdraw or signing call in ${Object.keys(sources).length} source files` },
+    { id: 'wallet-law', ok: !moveHits.length, text: moveHits.length ? `WALLET LAW, Article 1: code that could move money: ${moveHits.join(', ')}` : `wallet law v${Law.WALLET_LAW.version}: no withdrawal, transfer, send or agent-approval code; only the owner moves money` },
     { id: 'live-limits', ok: same(X.LIVE_LIMITS, { maxOrderUsd: 25, maxDailyLossUsd: 50, maxOpenUsd: 100, maxLeverage: 1 }), text: `first-order limits: $${X.LIVE_LIMITS.maxOrderUsd} per order, $${X.LIVE_LIMITS.maxOpenUsd} open, $${X.LIVE_LIMITS.maxDailyLossUsd} a day, ${X.LIVE_LIMITS.maxLeverage}x` },
     { id: 'costs', ok: X.COSTS.feeRate >= .001 && X.COSTS.slippage >= .0005 && X.COSTS.fundingPer8h >= .0001, text: `cost floors: fee ${(X.COSTS.feeRate * 100).toFixed(2)}%, slippage ${(X.COSTS.slippage * 100).toFixed(2)}% (raised per coin by its order book), funding ${(X.COSTS.fundingPer8h * 100).toFixed(2)}% per 8 h` },
     { id: 'gate', ok: X.RULES.minTrades >= 30 && X.RULES.minWeeks >= 12 && X.RULES.familySize >= Object.keys(X.STRATEGIES).length * 2, text: `evidence gate: ${X.RULES.minTrades}+ trades, ${X.RULES.minWeeks}+ weeks, corrected for ${X.RULES.familySize} tests` },

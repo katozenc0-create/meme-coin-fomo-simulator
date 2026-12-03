@@ -354,6 +354,11 @@ Only ciphertext is published. The board's **My exchange account** panel decrypts
 
 The exchange panel also shows the **real-money lock**: the six conditions that must all hold before real orders could even be considered, and the caps for the first orders. There is no order code in Metyu.
 
+**The wallet law** ([docs/WALLET-LAW.md](docs/WALLET-LAW.md)):
+- Only the owner deposits and withdraws. Metyu has no key and no code that can move money, and the preflight's `wallet-law` check enforces this in CI.
+- Metyu guards the wallets and links the owner's accounts read-only.
+- A transfer between the owner's accounts is a ticket (`node scripts/transfer-ticket.js`). It is made on the owner's command and approved with `onaylıyorum <id>`. The owner signs it in their own app, and Metyu never sends it.
+
 Setup, threat model and all protections: see [SECURITY.md](SECURITY.md).
 
 ## Metyu on iPhone / iPad: install from Safari

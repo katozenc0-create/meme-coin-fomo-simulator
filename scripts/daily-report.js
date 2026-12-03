@@ -10,6 +10,7 @@
 // watchdog is the alarm).
 const fs = require('fs');
 const path = require('path');
+const Law = require('../metyu-wallet-law.js');
 const { assess } = require('./watchdog.js');
 
 const HOUR = 3600000;
@@ -35,6 +36,8 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
   const approvalsText = !security || security.approvals === null || security.approvals === undefined ? 'approvals not checked' : security.approvals ? `⚠ ${security.approvals} OPEN TOKEN APPROVAL(S)` : 'no open token approvals';
   lines.push(`**Real wallet/account:** ${!account ? 'not linked' : account.linked ? `${account.provider}, read-only, verified ${Math.round((now - Date.parse(account.verifiedAt)) / HOUR)} h ago, ${approvalsText}${account.lastError && Date.parse(account.lastErrorAt) > Date.parse(account.verifiedAt) ? ` · ⚠ last sync failed: ${account.lastError}` : ''}` : `refused (${account.reason || 'not view-only'})`}`);
   const perps = account && account.perps;
+  const law = Law.lawCheck({ account, now });
+  lines.push(`**Wallet law v${law.version}:** ${law.ok ? 'kept' : 'ALERT (see Health)'}: only the owner deposits and withdraws; Metyu cannot move money${perps && perps.chain && perps.chain.lastWithdrawalAt ? ` · last withdrawal ${perps.chain.lastWithdrawalAt.slice(0, 16).replace('T', ' ')} UTC` : ''}${law.notes.map(t => `\n- ${t}`).join('')}`);
   if (perps) lines.push(`**Fomo perps account:** ${perps.linked ? `linked, ${perps.positions} open position(s)${perps.agents ? `, ⚠ ${perps.agents} API agent(s) may trade for it` : ''}${perps.chain ? ` · chain check: ${perps.chain.status}${perps.chain.status === 'unavailable' ? '' : ` (${perps.chain.fills} fills, ${perps.chain.fromMetyu} from Metyu, ${perps.chain.transfers} transfers${perps.chain.reasons && perps.chain.reasons.length ? `; ${perps.chain.reasons.join('; ')}` : ''})`}` : ''}` : `NOT linked (${perps.error})`}`);
   lines.push('');
   if (exchange && exchange.account) {
