@@ -39,7 +39,7 @@ The owner's approval alone is not enough, and the evidence gate is never loosene
 
 ## What the decision day tests (7 Dec)
 It is a **readiness test**, not a first order:
-1. `node scripts/preflight-live.js` on the published state: the code checks and the readiness items.
+1. `node scripts/preflight-live.js` on the published state: the code checks (including `wallet-law`) and the readiness items.
 2. The chain verifier on the linked perps account: reconciled, partial or difference.
 3. The six conditions one by one, the closest gate, and the forward test.
 4. Railway health: last publish, account verification, `lastError`.
@@ -58,3 +58,4 @@ It is a **readiness test**, not a first order:
 - **Phone only:** no computer and no terminal. The host is Railway, managed from the browser (1 Dec).
 - **Approval record:** given on 27 Nov, valid until 27 Dec.
 - **Decision day:** moved to Monday 7 Dec, 20:13 Istanbul (3 Dec).
+- **Wallet law (3 Dec):** only the owner deposits and withdraws. Metyu guards the wallets, links the accounts read-only and prepares transfer tickets, only on the owner's command and approval; the owner signs (`docs/WALLET-LAW.md`).

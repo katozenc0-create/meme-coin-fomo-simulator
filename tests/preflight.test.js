@@ -5,7 +5,7 @@ const P = require('../scripts/preflight-live.js');
 test('preflight: the repository passes every code check (CI fails the moment order code or a key appears)', () => {
   const checks = P.codeChecks();
   for (const check of checks) assert.ok(check.ok, `${check.id}: ${check.text}`);
-  assert.deepEqual(checks.map(c => c.id), ['no-order-code', 'live-limits', 'costs', 'gate', 'kill-switch', 'no-secrets']);
+  assert.deepEqual(checks.map(c => c.id), ['no-order-code', 'wallet-law', 'live-limits', 'costs', 'gate', 'kill-switch', 'no-secrets']);
   assert.match(checks[0].text, /no order, cancel, withdraw or signing call in \d+ source files/);
 });
 

@@ -124,6 +124,13 @@ If an agent you did not approve appears, revoke it in the app. The Fomo app itse
 
 Never paste a private key, the Fomo recovery phrase or a Privy export anywhere. Metyu needs only the public address.
 
+### The wallet law (`docs/WALLET-LAW.md`, 3 Dec 2026)
+- **Article 1.** Only the owner deposits and withdraws. Metyu has no key and no code that can move money. The preflight's `wallet-law` check fails CI if a withdrawal, transfer, send or agent-approval action appears in any source file.
+- **Article 2.** Wallet security, read-only links between the owner's accounts, and transfers between them are Metyu's job, on the owner's command and approval.
+  - A transfer is a ticket (`scripts/transfer-ticket.js`): checked, with an id, valid for 24 h, `sent: 0`.
+  - The owner approves it with `onaylıyorum <id>` and signs it in their own app.
+- **Watch.** The watchdog alerts the owner for 24 h after any withdrawal from the linked perps account. Only the time is published, never the amount.
+
 ### The preflight (`scripts/preflight-live.js`)
 
 One command checks what a real-money release would need, against the code and the published state. It sends nothing.

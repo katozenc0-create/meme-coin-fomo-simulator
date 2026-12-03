@@ -581,7 +581,9 @@ test('chain verification: the money identity to the cent, Metyu fills by client 
   assert.equal(V.verify({ address, state, spot, fills: Array.from({ length: V.FILLS_CAP }, () => fills[1]), funding, ledger }).status, 'partial');
   // Public: no amount, no address.
   const pub = V.publicSummary(ok, '2026-12-03T10:00:00Z');
-  assert.deepEqual(Object.keys(pub).sort(), ['checkedAt', 'fills', 'fromMetyu', 'mode', 'reasons', 'status', 'transfers']);
+  assert.deepEqual(Object.keys(pub).sort(), ['checkedAt', 'fills', 'fromMetyu', 'lastDepositAt', 'lastWithdrawalAt', 'mode', 'reasons', 'status', 'transfers']);
+  assert.equal(pub.lastDepositAt, new Date(1).toISOString(), 'a time, never an amount');
+  assert.equal(pub.lastWithdrawalAt, null);
   assert.ok(!JSON.stringify(pub).includes('96.4') && !JSON.stringify(pub).includes(address));
   // Only the read-only info endpoint is ever named in the verifier.
   const source = require('node:fs').readFileSync(require.resolve('../metyu-verify.js'), 'utf8');
