@@ -343,3 +343,32 @@ On these three weeks, closing everything at +1R would have moved the mean from �
 - The agent reads the index every 6 hours. If the read fails, the filter stays out of the way.
 
 **Follow-up (same day).** Replaying the incident showed the 0.75R/1R lock saved only PEPE (+0.51R) and ADA (+0.26R). INJ, SOL and UNI peaked at 0.73, 0.69 and 0.62R on closes. A third step at +0.5R → +0.1R was tested on the training window: +0.013R per strategy against the two-step lock. A +0.6R → +0.15R step gave +0.004R. The 0.5R step was adopted. See `docs/LESSONS.md`.
+
+## Crypto: never join a crowded side: Hyperliquid funding (4 Dec 2026, two learning candidates)
+
+**Why.** This is the super-agent roadmap, phase 2: read where the crowd is positioned, not only prices. Hyperliquid publishes every coin's hourly funding with years of history. Positive funding means longs pay shorts, and negative means shorts pay longs.
+
+**Pre-registered** (`research/crowding.js`, committed before any result):
+- The signal is the coin's mean funding over the 24 hours before the decision.
+- A LONG is skipped above 0.00375%/h (3× the 0.00125%/h baseline). This was true in 3.6% of coin-hours.
+- A SHORT is skipped below 0. This was true in 21.8% of coin-hours.
+- Each strategy is run plain and filtered through the engine's own walk-forward, on the same 2 years, 30 coins, costs and mood.
+- Adoption rule: the filtered strategy must beat the plain one AND be positive in both tiers.
+
+**Out of sample, plain → filtered:**
+
+| Strategy | Core | Satellite |
+|---|---|---|
+| trend 1h | −0.091 → −0.082R | −0.055 → −0.042R |
+| breakout 1h | −0.117 → −0.117R | −0.099 → −0.079R |
+| reversion 1h | −0.240 → −0.269R | +0.192 (69) → −0.118R (297) |
+| trend4h | −0.020 → −0.003R | −0.041 → −0.011R |
+| emaCross4h | +0.025 → **+0.042R** (220) | +0.048 → **+0.068R** (226) |
+| trend4hCalm | +0.001 → **+0.034R** (228) | +0.037 → **+0.075R** (220) |
+| emaCross4hMood | +0.098 → +0.067R | +0.076 → +0.077R |
+
+**Verdict.**
+- The filter helps the trend-following strategies in almost every cell. It does not help mean reversion, and it does not stack with the mood filter (that filter already avoids the same extremes).
+- Two filtered strategies met the rule and join as learning candidates: `emaCross4hCrowd` and `trend4hCalmCrowd`. Every interval still includes zero.
+- The first run had a bug: `trend4hCalm` calls `trend`, and the research wrapper filtered both. It was fixed, and the corrected numbers above match the engine's own `X.train` exactly. The candidates were the same both times.
+- Open interest has no public history on Hyperliquid, so it cannot be tested this way. It stays out until it has a record.

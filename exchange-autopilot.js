@@ -23,7 +23,7 @@ const Lab = require('./metyu-lab.js');
 const HOUR = X.HOUR;
 const DEFAULTS = Object.freeze({
   bankroll: 10000, symbols: X.SYMBOLS, trainBars: 3000, retrainHours: 24, trainRetryMs: HOUR, stressDays: 0, stressRetryMs: 6 * HOUR, execProbes: 0, venue: 'coinbase',
-  learn: false, pause: false, resetHalt: '', liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
+  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingCalls: 0, liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
 });
 const MINUTE = 60000;
 const QUARTER = 15 * MINUTE;
@@ -269,12 +269,73 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     }
   }
 
+  // ---------- the crowd: Hyperliquid's hourly funding history (read-only) ----------
+  // Kept in a local file next to the state (several MB, never published) and filled a few requests per
+  // tick: the whole training window first, then one request per coin per hour. Until a coin is filled,
+  // the crowding filter stays out of the way for it.
+  const fundingCoins = () => opts.symbols.map(symbol => [symbol, X.VENUES.hyperliquid.coins[symbol]]).filter(([, coin]) => coin);
+  let fundingStore = null;
+  function fundingData() {
+    if (fundingStore) return fundingStore;
+    fundingStore = { coins: {} };
+    if (opts.fundingFile) {
+      try { const saved = JSON.parse(fs.readFileSync(opts.fundingFile, 'utf8')); if (saved && saved.coins && typeof saved.coins === 'object') fundingStore = saved; } catch (error) { /* first run: nothing yet */ }
+    }
+    return fundingStore;
+  }
+  const fundingRowsOf = symbol => {
+    const coin = X.VENUES.hyperliquid.coins[symbol];
+    const entry = coin && fundingData().coins[coin];
+    return entry && entry.rows && entry.rows.length ? entry.rows : null;
+  };
+  const crowdReady = () => !!(state.crowd && state.crowd.coins > 0 && state.crowd.ready === state.crowd.coins);
+  async function refreshFunding() {
+    if (!(opts.fundingCalls > 0)) return;
+    const store = fundingData();
+    const from = now() - (opts.trainBars + 48) * HOUR;
+    let calls = 0;
+    let changed = false;
+    const queue = fundingCoins().map(([, coin]) => coin)
+      .map(coin => [coin, store.coins[coin] || (store.coins[coin] = { cursor: from, rows: [] })])
+      .filter(([, entry]) => entry.cursor < now() - HOUR)
+      .sort((a, b) => a[1].cursor - b[1].cursor);
+    for (const [coin, entry] of queue) {
+      if (calls >= opts.fundingCalls) break;
+      calls += 1;
+      try {
+        const rows = X.parseFundingHistory(await getJson(X.VENUES.hyperliquid.info, { type: 'fundingHistory', coin, startTime: Math.max(entry.cursor, from), endTime: now() }));
+        const last = entry.rows.length ? entry.rows[entry.rows.length - 1][0] : -Infinity;
+        const fresh = rows.filter(([t]) => t > last);
+        entry.rows.push(...fresh);
+        // Paging forward: an answer shorter than a full page reached the present.
+        entry.cursor = rows.length >= 500 ? rows[rows.length - 1][0] + 1 : now();
+        const keepFrom = entry.rows.findIndex(([t]) => t >= from);
+        if (keepFrom > 0) entry.rows.splice(0, keepFrom);
+        changed = true;
+      } catch (error) {
+        say('ERROR', `funding history for ${coin}: ${error.message} (the crowding filter stays out of the way for it)`);
+        break;
+      }
+    }
+    const entries = fundingCoins().map(([, coin]) => store.coins[coin]).filter(Boolean);
+    state.crowd = { coins: fundingCoins().length, ready: entries.filter(entry => entry.cursor >= now() - 2 * HOUR).length, at: new Date(now()).toISOString() };
+    if (changed && opts.fundingFile) {
+      try {
+        const temp = `${opts.fundingFile}.${process.pid}.tmp`;
+        fs.writeFileSync(temp, JSON.stringify(store));
+        fs.renameSync(temp, opts.fundingFile);
+      } catch (error) { say('ERROR', `funding history file: ${error.message}`); }
+    }
+  }
+
   async function retrainIfDue() {
     const model = state.model;
     // Also due when the strategies or coins changed since the last training (a new release).
     // A model from an older evidence gate (no weekly blocks: gate.weeks missing) is outdated too.
     const stale = !!model && (Object.keys(strategies).some(name => !model.strategies[name]) || (Array.isArray(model.symbols) && opts.symbols.some(symbol => !model.symbols.includes(symbol)))
-      || Object.values(model.strategies).some(s => s.gate && s.gate.weeks === undefined));
+      || Object.values(model.strategies).some(s => s.gate && s.gate.weeks === undefined)
+      // The funding history has just been filled: the crowd-filtered strategies are retrained on it.
+      || (opts.fundingCalls > 0 && model.crowdReady !== true && crowdReady()));
     const due = !model || stale || now() - model.trainedAt >= opts.retrainHours * HOUR;
     // The retry wait is for FAILED attempts: a model outdated by a new release (new coins or
     // strategies) is retrained at once unless an attempt already failed since the last training.
@@ -299,8 +360,10 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       const costsBySymbol = Object.fromEntries(Object.keys(bySymbol).map(symbol => [symbol, costsOf(symbol)]));
       await refreshMood(true);
       const mood = moodSeries();
-      const trained = X.train(core, { costs, now: now(), market, costsBySymbol, mood });
-      trained.satellite = Object.keys(satellite).length >= 2 ? X.train(satellite, { costs, now: now(), market, costsBySymbol, mood }) : null;
+      const fundingBySymbol = Object.fromEntries(Object.keys(bySymbol).map(symbol => [symbol, fundingRowsOf(symbol)]).filter(([, rows]) => rows));
+      const trained = X.train(core, { costs, now: now(), market, costsBySymbol, mood, fundingBySymbol });
+      trained.satellite = Object.keys(satellite).length >= 2 ? X.train(satellite, { costs, now: now(), market, costsBySymbol, mood, fundingBySymbol }) : null;
+      trained.crowdReady = crowdReady();
       trained.symbols = Object.keys(bySymbol);
       state.model = trained;
       const summaryOf = model => Object.entries(model.strategies).map(([name, s]) => `${name} ${s.gate.open ? 'OPEN' : 'closed'} (${s.gate.trades} trades, mean ${s.gate.meanR >= 0 ? '+' : ''}${s.gate.meanR.toFixed(2)}R [${s.gate.ci[0].toFixed(2)}, ${s.gate.ci[1].toFixed(2)}])`).join(' · ');
@@ -462,6 +525,7 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     const t = now();
     if (!state.createdAt) state.createdAt = new Date(t).toISOString();
     await sampleBooks();
+    await refreshFunding();
     const trained = await retrainIfDue();
     await stressIfDue(trained);
 
@@ -519,7 +583,8 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     let signals = 0;
     // The market's direction (Bitcoin's 4-hour trend) for strategies that trade only with it.
     await refreshMood();
-    const context = X.marketContext(X.marketTrendSeries(series['BTC-USD'], t), moodSeries());
+    const marketSeries = X.marketTrendSeries(series['BTC-USD'], t);
+    const mood = moodSeries();
     // Strategies grouped by timeframe: each group acts once per closed bar of its own timeframe.
     const groups = {};
     for (const name of Object.keys(strategies)) (groups[X.timeframeOf(name, strategies)] = groups[X.timeframeOf(name, strategies)] || []).push(name);
@@ -534,6 +599,7 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       state.lastSignalBar[key] = bar.t;
       const ind = X.computeIndicators(candles);
       const reading = X.readChart(candles, ind);
+      const context = X.marketContext(marketSeries, mood, fundingRowsOf(symbol));
       const tier = X.tierOf(symbol);
       const tierModel = tier === 'core' ? state.model : state.model && state.model.satellite;
       for (const name of names) {
@@ -660,6 +726,8 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     } : null,
     health: healthOf(state, now),
     market: market ? { ...market, since: market.since ? new Date(market.since).toISOString() : null } : null,
+    // The crowding filter's data: how many coins have their funding history filled.
+    crowd: state.crowd || null,
     // The crypto Fear & Greed index: the last complete day (what the strategies use) and its date.
     mood: (() => {
       const days = state.mood && Array.isArray(state.mood.days) ? state.mood.days : [];
@@ -712,7 +780,7 @@ function saveState(file, state) {
 
 // ---------- CLI ----------
 function parseArgs(argv) {
-  const args = { state: 'data/exchange.json', 'status-out': null, interval: 900, bankroll: undefined, once: false, learn: false, 'train-bars': 3000, retrain: 24, 'stress-days': 0, 'exec-probes': 0, venue: 'coinbase', symbols: null, 'account-public': null, pause: false };
+  const args = { state: 'data/exchange.json', 'status-out': null, interval: 900, bankroll: undefined, once: false, learn: false, 'train-bars': 3000, retrain: 24, 'stress-days': 0, 'exec-probes': 0, venue: 'coinbase', symbols: null, 'account-public': null, pause: false, 'funding-calls': 10 };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '');
     if (key === 'once') args.once = true;
@@ -739,7 +807,7 @@ async function main() {
   const state = loadState(args.state, { bankroll: args.bankroll });
   const getJson = makeGetJson();
   const pause = args.pause || /^(1|true|yes|on)$/i.test(process.env.METYU_PAUSE || '');
-  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', ...(args.symbols ? { symbols: args.symbols } : {}) } });
+  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), ...(args.symbols ? { symbols: args.symbols } : {}) } });
   console.log(`Metyu exchange autopilot · virtual money only · ${Object.keys(state.positions).length} open · learning book ${args.learn ? 'on' : 'off'} · state ${args.state}`);
   for (;;) {
     try {

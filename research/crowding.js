@@ -113,13 +113,17 @@ async function main() {
 
   // The filter, wrapped around every strategy (switched on for the second run only).
   let filterOn = false;
+  let depth = 0;   // a strategy that calls another (trend4hCalm -> trend) is filtered once, at its own timeframe
   const blocked = { long: 0, short: 0, passed: 0 };
-  for (const [name, strategy] of Object.entries(X.STRATEGIES)) {
+  const studied = Object.keys(X.STRATEGIES).filter(name => !name.endsWith('Crowd'));   // the engine's own filtered copies are not re-studied
+  for (const [name, strategy] of Object.entries(X.STRATEGIES).filter(([name]) => studied.includes(name))) {
     const plain = strategy.signal;
     const tf = X.timeframeOf(name);
     strategy.signal = function filtered(candles, ind, i, params, context) {
-      const signal = plain.call(this, candles, ind, i, params, context);
-      if (!signal || !filterOn) return signal;
+      depth += 1;
+      let signal;
+      try { signal = plain.call(this, candles, ind, i, params, context); } finally { depth -= 1; }
+      if (!signal || !filterOn || depth > 0) return signal;
       const symbol = symbolOf(candles);
       const read = symbol && readers[symbol];
       const funding = read ? read(candles[i].t + tf * HOUR) : null;
@@ -149,7 +153,7 @@ async function main() {
   const fmt = g => `${g.meanR >= 0 ? '+' : ''}${g.meanR.toFixed(3)}R (${g.trades}) [${g.ci[0].toFixed(2)}, ${g.ci[1].toFixed(2)}]`;
   const candidates = [];
   console.log('Strategy           | core: plain → crowd-filtered                          | satellite: plain → crowd-filtered');
-  for (const name of Object.keys(X.STRATEGIES)) {
+  for (const name of studied) {
     const cells = ['core', 'satellite'].map(t => [runs[`${t}-plain`].strategies[name].gate, runs[`${t}-crowd`].strategies[name].gate]);
     console.log(`${name.padEnd(18)} | ${cells.map(([p, c]) => `${fmt(p)} → ${fmt(c)}`).join(' | ')}`);
     if (cells.every(([p, c]) => c.meanR > p.meanR && c.meanR > 0)) candidates.push(name);

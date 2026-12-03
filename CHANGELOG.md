@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.28.0: super agent, phase 2: never join a crowded side (Hyperliquid funding)
+
+- **Research** (`research/crowding.js`, pre-registered and committed before any result). The crowd is read from each coin's mean hourly Hyperliquid funding over the previous 24 hours. A long is skipped above 0.00375%/h (crowded, paying longs). A short is skipped below 0 (crowded, paying shorts). The filter was run once over 2 years, 30 coins and both tiers. It lifted 6 of 7 strategies in at least one tier.
+- **Adopted by the pre-registered rule** (better than plain AND positive in both tiers), as two **learning candidates**:
+  - `emaCross4hCrowd`: core +0.042R (220 trades), satellite +0.068R (226);
+  - `trend4hCalmCrowd`: core +0.034R (228), satellite +0.075R (220).
+
+  Both intervals include zero, so only forward trades can prove them. `familySize` goes to 18 (9 × 2), and every gate is corrected for the larger family. The gate itself is unchanged.
+- **Agent.** It fills the funding history in a local `data/funding.json` file (several MB, never published): 10 read-only requests per tick, then one per coin per hour. It retrains as soon as every coin is filled. Until then, the filter stays out of the way. The status and the daily report show `crowd` (coins ready out of total).
+- The research script had a bug: it filtered `trend4hCalm` twice, the second time at the 1h timeframe of its inner call. This was fixed before adoption. The corrected run matches the engine's own numbers exactly.
+
 ## 2.27.0: the Live Board shows both real wallets
 
 - The overview now always shows both real wallets: **1 · Main wallet (Solana)** and **2 · Fomo perps (Hyperliquid)**. When both are read, it also shows their combined total. A line that is not linked has a **Link →** button. It opens all panels and puts the cursor in the right field.
