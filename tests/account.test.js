@@ -587,3 +587,30 @@ test('chain verification: the money identity to the cent, Metyu fills by client 
   const source = require('node:fs').readFileSync(require.resolve('../metyu-verify.js'), 'utf8');
   assert.ok(!/\/exchange|sign|privateKey/i.test(source.replace(/never \/exchange, never a key/, '')), 'no order or signing path');
 });
+
+test("owner override: METYU_OWNER_OVERRIDE waives only the evidence conditions, short and expiring", () => {
+  const now = Date.parse('2026-12-03T12:00:00Z');
+  const weak = { trades: 6, weeks: 1, ci: [.68, .68] };
+  const approval = X.liveApproval('2026-11-27..2026-12-27 25/100/50/1x hyperliquid', { now });
+  const base = { forward: weak, createdAt: '2026-11-13T00:00:00Z', account: { peak: 10000, equity: 9400, halted: false }, accountLink: { linked: true, viewOnly: true, verifiedAt: new Date(now - 3600000).toISOString() }, now, approval };
+  assert.equal(X.liveReadiness(base).ready, false, 'without the override the evidence blocks');
+  const override = X.ownerOverride('2026-12-03..2026-12-16 evidence hyperliquid', { now });
+  assert.equal(override.ok, true);
+  const live = X.liveReadiness({ ...base, override });
+  assert.equal(live.ready, true);
+  assert.deepEqual(live.waived, ['trades', 'edge']);
+  assert.match(live.conditions.find(c => c.id === 'trades').text, /^WAIVED by the owner until 2026-12-16 \(measured: 30\+ closed/);
+  // It waives nothing else: risk, account and approval still block.
+  assert.equal(X.liveReadiness({ ...base, override, account: { peak: 10000, equity: 8900 } }).ready, false, 'an 11% drawdown still blocks');
+  assert.equal(X.liveReadiness({ ...base, override, accountLink: null }).ready, false, 'the read-only account link still counts');
+  assert.equal(X.liveReadiness({ ...base, override, approval: null }).ready, false, 'the approval record with LIVE_LIMITS still counts');
+  assert.equal(X.liveReadiness({ ...base, override, createdAt: '2026-12-02T00:00:00Z' }).ready, false, 'the training days still count');
+  // Short, expiring, exact.
+  assert.match(X.ownerOverride('2026-12-03..2026-12-31 evidence hyperliquid', { now }).problem, /longer than 14 days/);
+  assert.match(X.ownerOverride('2026-11-01..2026-11-10 evidence hyperliquid', { now }).problem, /expired/);
+  assert.match(X.ownerOverride('2026-12-03..2026-12-16 everything hyperliquid', { now }).problem, /unreadable/);
+  assert.match(X.ownerOverride('2026-12-03..2026-12-16 evidence binance', { now }).problem, /unknown venue/);
+  assert.equal(X.ownerOverride('', { now }), null);
+  assert.equal(X.liveReadiness({ ...base, override: { ok: false } }).ready, false, 'an invalid record waives nothing');
+  assert.equal(X.liveReadiness({ ...base, override: { by: 'owner' } }).ready, false, 'only a checked record counts');
+});

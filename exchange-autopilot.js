@@ -599,9 +599,11 @@ function executionOf(state, costs = X.COSTS, symbols = X.SYMBOLS) {
   };
 }
 
-function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.chartBars, costs = X.COSTS, accountLink = null, approvalText = null } = {}) {
+function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.chartBars, costs = X.COSTS, accountLink = null, approvalText = null, overrideText = null } = {}) {
   // The owner's approval record (the METYU_LIVE_APPROVED variable): checked here, only ever a condition.
   const approval = X.liveApproval(approvalText, { now });
+  // The owner's evidence override (METYU_OWNER_OVERRIDE): waives only the trades/edge conditions.
+  const override = X.ownerOverride(overrideText, { now });
   const positions = Object.values(state.positions).map(held => {
     const mark = state.marks[held.symbol] ? X.markPosition(held, state.marks[held.symbol].price, now, X.costsFor(held.symbol, state.execution || {}, costs)) : null;
     return { ...held, openedAt: new Date(held.openedAt).toISOString(), mark: mark ? mark.price : null, pnl: mark ? mark.pnl : 0 };
@@ -640,12 +642,13 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     // Real money stays locked; this is how far away the conditions are (all trades, both books).
     // Real money would only ever copy the NORMAL book (strategies past their evidence gate), so the
     // lock counts those trades only; the learning book's research trades never count toward it.
-    live: X.liveReadiness({ forward: forwardEvidence(state.history, { learning: false, now }), createdAt: state.createdAt, account: { ...state.account, equity }, accountLink, now, approval }),
+    live: X.liveReadiness({ forward: forwardEvidence(state.history, { learning: false, now }), createdAt: state.createdAt, account: { ...state.account, equity }, accountLink, now, approval, override }),
     approval,
+    override,
     shadow: shadowSummary(state.shadow),
     // The path to real money (computed only): the tickets the future adapter would send, and the plan's steps.
     realMoney: (() => {
-      const live = X.liveReadiness({ forward: forwardEvidence(state.history, { learning: false, now }), createdAt: state.createdAt, account: { ...state.account, equity }, accountLink, now, approval });
+      const live = X.liveReadiness({ forward: forwardEvidence(state.history, { learning: false, now }), createdAt: state.createdAt, account: { ...state.account, equity }, accountLink, now, approval, override });
       const s = state.shadow || freshShadow();
       const orders = Object.values(s.open || {}).concat(s.closed || []).sort((a, b) => Date.parse(b.openedAt) - Date.parse(a.openedAt)).slice(0, 10);
       return realMoneyPath({ live, model: state.model, approval, tickets: orders.map(order => ticketOf(order, { live })) });
@@ -715,7 +718,7 @@ async function main() {
     if (args['status-out']) {
       let accountLink = null;
       try { if (args['account-public']) accountLink = JSON.parse(fs.readFileSync(args['account-public'], 'utf8')); } catch (error) { /* no account linked */ }
-      saveState(args['status-out'], statusOf(state, { series: pilot.series(), accountLink, approvalText: process.env.METYU_LIVE_APPROVED || null }));
+      saveState(args['status-out'], statusOf(state, { series: pilot.series(), accountLink, approvalText: process.env.METYU_LIVE_APPROVED || null, overrideText: process.env.METYU_OWNER_OVERRIDE || null }));
     }
     if (args.once) break;
     await new Promise(resolve => setTimeout(resolve, args.interval * 1000));

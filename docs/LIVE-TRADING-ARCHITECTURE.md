@@ -102,6 +102,10 @@ Larger limits, and any leverage, only with the owner's new, explicit approval af
 
 Steps 4–6 move nothing and send nothing. Step 9 is the first code that could place an order, and it waits for 6/6 and the owner's separate approval.
 
+### Owner override (3 Dec 2026)
+
+The owner decided to accept the risk of real orders before 30 forward trades and a positive interval exist, so that Metyu keeps learning on real fills. Recorded as the repository variable `METYU_OWNER_OVERRIDE`, e.g. `2026-12-03..2026-12-16 evidence hyperliquid` (at most 14 days). It waives only conditions `trades` and `edge`; the board shows them as "WAIVED" next to the measured value. Everything else in this document still applies: `LIVE_LIMITS`, the approval record, the dedicated account (step 8), the adapter's review and mock tests (step 9), and the chain verifier before the first order (step 10). Only gated-book entries are mirrored.
+
 ## 4. Decisions only the owner can make
 
 1. **Legality** of perps where the owner lives (recorded in SECURITY.md).
