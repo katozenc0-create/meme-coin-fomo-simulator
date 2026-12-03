@@ -692,6 +692,25 @@
   }
   const nextEvent = t => FOMC_STATEMENTS.find(at => at + EVENT_WINDOW.after >= t) || null;
 
+  // ---------- macro, information only (research/macro.js) ----------
+  // The dollar (Kraken EUR/USD) and gold (Kraken PAXG/USD), daily. A dollar filter was tested on 4 Dec
+  // 2026 and did NOT meet its pre-registered rule (3 of 5 positive strategies better in both tiers, worst
+  // -0.028R), so these figures are shown in the report and never decide a trade.
+  /** Kraken's OHLC answer as sorted [dayStart ms, close] rows. */
+  function parseKrakenDaily(answer) {
+    const result = answer && answer.result;
+    const key = result && Object.keys(result).find(k => k !== 'last');
+    if (!key || !Array.isArray(result[key]) || (answer.error && answer.error.length)) throw new Error('unexpected Kraken OHLC answer');
+    return result[key].map(row => [Number(row[0]) * 1000, Number(row[4])]).filter(([t, c]) => finite(t) && c > 0).sort((a, b) => a[0] - b[0]);
+  }
+  /** The change over the last n COMPLETE days at time t (a day counts only after it has ended), or null. */
+  function changeOverDays(rows, t, n = 20) {
+    if (!Array.isArray(rows)) return null;
+    let k = -1;
+    for (let lo = 0, hi = rows.length - 1; lo <= hi;) { const mid = (lo + hi) >> 1; if (rows[mid][0] + DAY <= t) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+    return k >= n ? rows[k][1] / rows[k - n][1] - 1 : null;
+  }
+
   // ---------- the crowd: Hyperliquid's hourly funding (research/crowding.js) ----------
   /** Mean hourly funding over the 24 hours before t, from sorted [time, rate] rows; null with fewer than 12 hours. */
   function fundingMeanAt(rows, t) {
@@ -1117,7 +1136,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

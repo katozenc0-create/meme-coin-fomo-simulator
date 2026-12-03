@@ -1050,6 +1050,55 @@ test('economic calendar: the Fed calendar in UTC, the quiet window, and the same
   assert.equal(Object.keys(after.state.positions).length, 1, 'after the window: business as usual');
 });
 
+test('macro, information only: the dollar and gold from Kraken daily bars, read without look-ahead, never deciding a trade', async () => {
+  const D = X.DAY;
+  const answer = (closes, from = 0) => ({ error: [], result: { XPAIR: closes.map((c, k) => [String((from + k * D) / 1000), '1', '1', '1', String(c), '1', '1', 1]), last: 1 } });
+  const rows = X.parseKrakenDaily(answer([1, 2, 3]));
+  assert.deepEqual(rows, [[0, 1], [D, 2], [2 * D, 3]]);
+  assert.throws(() => X.parseKrakenDaily({ error: ['EQuery:Unknown asset pair'], result: {} }), /unexpected Kraken OHLC answer/);
+  const closes = Array.from({ length: 30 }, (_, k) => 100 + k);          // day k closes at 100 + k
+  const daily = X.parseKrakenDaily(answer(closes));
+  assert.equal(X.changeOverDays(daily, 20 * D, 20), null, 'day 20 has not ended yet: not enough complete days');
+  close(X.changeOverDays(daily, 21 * D, 20), 120 / 100 - 1);
+  close(X.changeOverDays(daily, 21 * D + D - 1, 20), 120 / 100 - 1, 1e-12);   // day 21 still running: not used
+  // The agent reads both pairs (when asked), keeps the 20-day changes, and trades exactly as without them.
+  const dec = Date.parse('2026-12-20T00:00Z');
+  const asked = [];
+  const wave = (sym, t) => 100 + 2 * Math.sin(t / H / 4);
+  const run = async macro => {
+    const fake = fakeExchange(wave);
+    let clock = dec + 7 * 60000;
+    fake.now = () => clock;
+    const getJson = async url => {
+      if (url.startsWith('https://api.kraken.com/')) {
+        asked.push(new URL(url).searchParams.get('pair'));
+        const start = dec - 40 * D;
+        const euro = Array.from({ length: 40 }, (_, k) => 1.2 - .004 * k);  // the euro falling: the dollar rising
+        const gold = Array.from({ length: 40 }, (_, k) => 3000 + 10 * k);
+        return answer(url.includes('EURUSD') ? euro : gold, start);
+      }
+      return fake.getJson(url);
+    };
+    const state = freshState();
+    state.model = { ...UNDECIDED, trainedAt: dec };
+    const pilot = createExchangeAutopilot({ getJson, now: () => clock, state, options: { symbols: ['AAA-USD'], learn: true, trainBars: 600, strategies: { test: ALWAYS_LONG }, macro } });
+    await pilot.tick();
+    return state;
+  };
+  const withMacro = await run(true);
+  assert.deepEqual(asked, ['EURUSD', 'PAXGUSD']);
+  const m = statusOf(withMacro, { now: dec }).macro;
+  close(m.dollar20d, Math.round((1 / ((1.2 - .004 * 39) / (1.2 - .004 * 19)) - 1) * 10000) / 100, 1e-9);
+  assert.ok(m.dollar20d > 0, 'the dollar rose');
+  assert.ok(m.gold20d > 0);
+  assert.equal(m.day, '2026-12-19');
+  const without = await run(false);
+  assert.equal(asked.length, 2, 'off by default: no Kraken request');
+  assert.equal(statusOf(without, { now: dec }).macro, null);
+  assert.equal(Object.keys(withMacro.positions).length, 1, 'a strong dollar does not stop a long: information only');
+  assert.equal(Object.keys(without.positions).length, 1);
+});
+
 // ---------- lessons (docs/LESSONS.md): incidents replayed, so they cannot come back ----------
 test('lesson 3 Dec 2026: the five shorts that were in profit at 12:00 UTC no longer close at zero', () => {
   const incident = require('./fixtures/incident-2026-12-03.json');

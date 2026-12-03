@@ -403,3 +403,29 @@ On these three weeks, closing everything at +1R would have moved the mean from �
 - All five positive strategies passed the rule. The gain is small but consistent, and holding through the Fed is clearly costly.
 - The rule was adopted as **one shared entry rule** instead of five filtered copies. Five copies would have grown the gate's family to 28 tests, a large cost for a +0.005R effect. Training and live apply the identical rule (`events: true` in `backtest`), and the engine reproduces the filtered column above exactly.
 - Open positions are not closed before a statement. That would be a new exit rule, and it needs its own pre-registered test.
+
+## Crypto: macro: the dollar (4 Dec 2026, rejected; information only)
+
+**Why.** This is the super-agent roadmap, phase 4: macro. FRED (the S&P 500, the VIX and oil), Stooq and CoinGecko refuse automated readers from cloud addresses. Kraken's public daily bars work, 720 days each: EUR/USD for the dollar and PAXG/USD for gold.
+
+**Pre-registered** (`research/macro.js`, committed before any result):
+- Signal: EUR/USD's change over 20 complete days.
+- Rule: no LONG while EUR/USD fell more than 2% (the dollar strong, 6.7% of days). No SHORT while it rose more than 2% (the dollar weak, 10.2% of days).
+- Adoption, as one shared entry rule: at least 4 of the 5 positive strategies better in both tiers, and none worse by more than 0.01R.
+
+**Out of sample, plain → dollar-filtered** (the FOMC calendar, mood and funding as in the agent):
+
+| Strategy | Core | Satellite |
+|---|---|---|
+| emaCross4h | +0.029 → +0.005R | +0.052 → +0.099R |
+| trend4hCalm | +0.008 → +0.030R | +0.041 → +0.064R |
+| emaCross4hMood | +0.107 → +0.079R | +0.082 → +0.157R |
+| emaCross4hCrowd | +0.043 → +0.062R | +0.073 → +0.120R |
+| trend4hCalmCrowd | +0.043 → +0.070R | +0.080 → +0.099R |
+| trend4h | −0.021 → +0.002R | −0.041 → −0.005R |
+
+**Verdict: rejected by its own rule.**
+- 3 of 5 improved in both tiers, and the worst change was −0.028R.
+- The satellite tier gains a lot, but the core tier is mixed. Splitting the rule by tier now would be fitting to this one window.
+- The dollar and gold are shown in the daily report as information only.
+- If a later, fresh window repeats the satellite gain, a tier-specific rule can be pre-registered then.

@@ -23,7 +23,7 @@ const Lab = require('./metyu-lab.js');
 const HOUR = X.HOUR;
 const DEFAULTS = Object.freeze({
   bankroll: 10000, symbols: X.SYMBOLS, trainBars: 3000, retrainHours: 24, trainRetryMs: HOUR, stressDays: 0, stressRetryMs: 6 * HOUR, execProbes: 0, venue: 'coinbase',
-  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingCalls: 0, liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
+  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingCalls: 0, macro: false, liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
 });
 const MINUTE = 60000;
 const QUARTER = 15 * MINUTE;
@@ -266,6 +266,31 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       state.mood = { fetchedAt: now(), triedAt: now(), days: series.map(row => [row.t, row.value]) };
     } catch (error) {
       say('ERROR', `Fear & Greed index: ${error.message} (the mood filter stays out of the way)`);
+    }
+  }
+
+  // ---------- macro, information only: the dollar and gold (Kraken daily, read-only; every 6 h) ----------
+  async function refreshMacro() {
+    if (!opts.macro) return;
+    if (state.macro && now() - (state.macro.triedAt || 0) < (state.macro.fetchedAt ? 6 * HOUR : 15 * 60000)) return;
+    state.macro = { ...(state.macro || {}), triedAt: now() };
+    try {
+      const read = async pair => X.parseKrakenDaily(await getJson(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=1440`));
+      const eurusd = await read('EURUSD');
+      const gold = await read('PAXGUSD');
+      const pct = value => (value === null ? null : Math.round(value * 10000) / 100);
+      const lastDay = rows => { const done = rows.filter(([t]) => t + X.DAY <= now()); return done.length ? done[done.length - 1] : null; };
+      const euro = X.changeOverDays(eurusd, now());
+      state.macro = {
+        triedAt: now(), fetchedAt: now(),
+        dollar20d: euro === null ? null : pct(1 / (1 + euro) - 1),        // EUR/USD down = the dollar up
+        gold20d: pct(X.changeOverDays(gold, now())),
+        eurusd: lastDay(eurusd) ? lastDay(eurusd)[1] : null,
+        gold: lastDay(gold) ? lastDay(gold)[1] : null,
+        day: lastDay(eurusd) ? new Date(lastDay(eurusd)[0]).toISOString().slice(0, 10) : null
+      };
+    } catch (error) {
+      say('ERROR', `macro (Kraken EUR/USD, PAXG): ${error.message} (information only, nothing depends on it)`);
     }
   }
 
@@ -583,6 +608,7 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     let signals = 0;
     // The market's direction (Bitcoin's 4-hour trend) for strategies that trade only with it.
     await refreshMood();
+    await refreshMacro();
     const marketSeries = X.marketTrendSeries(series['BTC-USD'], t);
     const mood = moodSeries();
     // Strategies grouped by timeframe: each group acts once per closed bar of its own timeframe.
@@ -732,6 +758,8 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     } : null,
     health: healthOf(state, now),
     market: market ? { ...market, since: market.since ? new Date(market.since).toISOString() : null } : null,
+    // Macro, information only: the dollar's and gold's change over 20 complete days (percent).
+    macro: state.macro && state.macro.fetchedAt ? { dollar20d: state.macro.dollar20d, gold20d: state.macro.gold20d, eurusd: state.macro.eurusd, gold: state.macro.gold, day: state.macro.day, fetchedAt: new Date(state.macro.fetchedAt).toISOString() } : null,
     // The economic calendar: the next FOMC statement, whether entries are paused now, and how far the calendar goes.
     events: (() => {
       const next = X.nextEvent(now);
@@ -819,7 +847,7 @@ async function main() {
   const state = loadState(args.state, { bankroll: args.bankroll });
   const getJson = makeGetJson();
   const pause = args.pause || /^(1|true|yes|on)$/i.test(process.env.METYU_PAUSE || '');
-  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), ...(args.symbols ? { symbols: args.symbols } : {}) } });
+  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), macro: true, ...(args.symbols ? { symbols: args.symbols } : {}) } });
   console.log(`Metyu exchange autopilot · virtual money only · ${Object.keys(state.positions).length} open · learning book ${args.learn ? 'on' : 'off'} · state ${args.state}`);
   for (;;) {
     try {
