@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.30.0: super agent, phase 4: macro (the dollar and gold), information only
+
+- **Sources.** FRED, Stooq and CoinGecko refuse automated readers from cloud addresses (FRED returns an empty reply), so the S&P 500, the VIX and oil have no source yet. Kraken's public daily bars work: EUR/USD (the dollar) and PAXG/USD (tokenised gold), 720 days each.
+- **Research** (`research/macro.js`, pre-registered and committed before any result). A strong dollar is risk-off: no long while EUR/USD fell more than 2% over 20 complete days. A weak dollar is risk-on: no short while it rose more than 2%. The adoption rule was set in advance: at least 4 of the 5 positive strategies better in both tiers, and none worse by more than 0.01R.
+- **Result: not adopted.** Only 3 of the 5 improved in both tiers, and the worst change was −0.028R (`emaCross4hMood`, core). The satellite tier improved a lot (+0.02 to +0.08R) and the core tier was mixed. The rule is the rule.
+- **Information only.** The agent reads both pairs every 6 hours. `status.macro` and the daily report show the dollar's and gold's 20-day change. Nothing trades on them, and a test checks that a strong dollar does not stop a long.
+
 ## 2.29.0: super agent, phase 3: the economic calendar (quiet around the Fed)
 
 - **Research** (`research/events.js`, pre-registered and committed before any result). The source is the Federal Reserve's own FOMC calendar. No new position is taken from 24 h before a statement to 6 h after it. The rule was run once over 2 years: 16 statements, 30 coins, both tiers, through the engine's walk-forward.
