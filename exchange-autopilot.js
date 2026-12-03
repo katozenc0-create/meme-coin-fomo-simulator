@@ -253,6 +253,22 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     return trade;
   }
 
+  // ---------- market mood: the crypto Fear & Greed index (read-only, public; refreshed every 6 h) ----------
+  const MOOD_URL = 'https://api.alternative.me/fng/?limit=0';
+  const moodSeries = () => (state.mood && Array.isArray(state.mood.days) ? state.mood.days.map(([t, value]) => ({ t, value })) : null);
+  async function refreshMood(force = false) {
+    if (!force && state.mood && now() - state.mood.fetchedAt < 6 * HOUR) return;
+    if (state.mood && now() - (state.mood.triedAt || 0) < 15 * 60000 && !force) return;
+    state.mood = { ...(state.mood || {}), triedAt: now() };
+    try {
+      const series = X.parseFearGreed(await getJson(MOOD_URL));
+      if (!series.length) throw new Error('empty');
+      state.mood = { fetchedAt: now(), triedAt: now(), days: series.map(row => [row.t, row.value]) };
+    } catch (error) {
+      say('ERROR', `Fear & Greed index: ${error.message} (the mood filter stays out of the way)`);
+    }
+  }
+
   async function retrainIfDue() {
     const model = state.model;
     // Also due when the strategies or coins changed since the last training (a new release).
@@ -281,8 +297,10 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       const market = bySymbol['BTC-USD'] || null;
       // Each coin is judged at its own measured costs (when known): thin books cost more.
       const costsBySymbol = Object.fromEntries(Object.keys(bySymbol).map(symbol => [symbol, costsOf(symbol)]));
-      const trained = X.train(core, { costs, now: now(), market, costsBySymbol });
-      trained.satellite = Object.keys(satellite).length >= 2 ? X.train(satellite, { costs, now: now(), market, costsBySymbol }) : null;
+      await refreshMood(true);
+      const mood = moodSeries();
+      const trained = X.train(core, { costs, now: now(), market, costsBySymbol, mood });
+      trained.satellite = Object.keys(satellite).length >= 2 ? X.train(satellite, { costs, now: now(), market, costsBySymbol, mood }) : null;
       trained.symbols = Object.keys(bySymbol);
       state.model = trained;
       const summaryOf = model => Object.entries(model.strategies).map(([name, s]) => `${name} ${s.gate.open ? 'OPEN' : 'closed'} (${s.gate.trades} trades, mean ${s.gate.meanR >= 0 ? '+' : ''}${s.gate.meanR.toFixed(2)}R [${s.gate.ci[0].toFixed(2)}, ${s.gate.ci[1].toFixed(2)}])`).join(' · ');
@@ -500,7 +518,8 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     }
     let signals = 0;
     // The market's direction (Bitcoin's 4-hour trend) for strategies that trade only with it.
-    const context = X.marketContext(X.marketTrendSeries(series['BTC-USD'], t));
+    await refreshMood();
+    const context = X.marketContext(X.marketTrendSeries(series['BTC-USD'], t), moodSeries());
     // Strategies grouped by timeframe: each group acts once per closed bar of its own timeframe.
     const groups = {};
     for (const name of Object.keys(strategies)) (groups[X.timeframeOf(name, strategies)] = groups[X.timeframeOf(name, strategies)] || []).push(name);
@@ -641,6 +660,13 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     } : null,
     health: healthOf(state, now),
     market: market ? { ...market, since: market.since ? new Date(market.since).toISOString() : null } : null,
+    // The crypto Fear & Greed index: the last complete day (what the strategies use) and its date.
+    mood: (() => {
+      const days = state.mood && Array.isArray(state.mood.days) ? state.mood.days : [];
+      const value = X.fearGreedAt(days.map(([t0, v]) => ({ t: t0, value: v })), now);
+      const last = days.filter(([t0]) => t0 + X.DAY <= now).slice(-1)[0];
+      return value === null ? null : { value, label: value < X.MOOD_FEAR ? 'extreme fear' : value < 45 ? 'fear' : value <= 55 ? 'neutral' : value <= X.MOOD_GREED ? 'greed' : 'extreme greed', day: last ? new Date(last[0]).toISOString().slice(0, 10) : null, fetchedAt: state.mood.fetchedAt ? new Date(state.mood.fetchedAt).toISOString() : null };
+    })(),
     execution: executionOf(state, costs),
     marks: state.marks, positions, history: state.history.slice(0, 100), log: state.log.slice(0, 100), trainings: state.trainings.slice(0, 30),
     forward: { learning: forwardEvidence(state.history, { learning: true, now }), gated: forwardEvidence(state.history, { learning: false, now }) },

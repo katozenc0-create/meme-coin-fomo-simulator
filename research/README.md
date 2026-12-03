@@ -320,3 +320,24 @@ On these three weeks, closing everything at +1R would have moved the mean from �
 | Tighter trail: 1.5 ATR instead of 2.5 | −0.005 (neutral) |
 
 **Verdict.** Neither rule changes the long-run expectation. The profit lock does exactly what the owner asked for: a trade that was well in profit keeps part of it instead of closing at zero, at no cost to the expectation. It is **adopted** as `RULES.profitLock`, and the ATR trail still runs on top of it. The evidence gate is unchanged: the strategies are now judged with this exit.
+
+## Crypto: market mood, "never with the crowd at an extreme" (3 Dec 2026, one learning candidate)
+
+**Why.** The owner asked for agents that read the wider world, not only prices. The first such input that is free and has a full history is the crypto Fear & Greed index (alternative.me, daily since Feb 2018). Equity, dollar, gold and oil sources (Stooq, CoinGecko) refuse automated readers from cloud addresses. GDELT news works but has no cheap history to test against. Those come later, as information first.
+
+**Pre-registered hypothesis.** Do not join the crowd at an extreme: no short while the index is below 25 (extreme fear), no long above 75 (extreme greed). The day's value is used only after the day has ended. Over the last two years the index was below 25 on 28% of days and above 75 on 3%. On 3 Dec it read 12, while the agents were mostly short, and the next day's rally stopped them out.
+
+**Training window** (out of sample; filtered variants added in a scratch branch, `familySize` 20):
+
+| Strategy | Core: plain → mood-filtered | Satellite: plain → mood-filtered |
+|---|---|---|
+| trend 1h | −0.09 → −0.12R | −0.06 → −0.08R |
+| breakout 1h | −0.12 → −0.13R | −0.11 → −0.10R |
+| trend4h | −0.05 → **+0.06R** | −0.05 → −0.03R |
+| emaCross4h | +0.02 → **+0.10R** (193) | +0.04 → **+0.07R** (201) |
+
+**Verdict.**
+- The mood filter helps the slower 4h strategies and hurts the fast 1h ones.
+- The filtered EMA cross is the best result so far: positive in both tiers, with an interval that still includes zero. It joins as a learning candidate, `emaCross4hMood`, and `familySize` goes to 14.
+- It was chosen after seeing this window, so only fresh forward trades can prove it.
+- The agent reads the index every 6 hours. If the read fails, the filter stays out of the way.

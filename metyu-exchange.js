@@ -127,7 +127,7 @@
     profitLock: Object.freeze([Object.freeze({ atR: 1, lockR: .5 }), Object.freeze({ atR: .75, lockR: .25 })]),
     minTrades: 30,            // the evidence gate's bar, the same as the Prediction Lab's
     minWeeks: 12,             // ...and at least 12 different weeks with trades: trades in one week move together
-    familySize: 12,           // strategies x tiers tested at once (6 x 2): the gate's interval is corrected for them
+    familySize: 14,           // strategies x tiers tested at once (7 x 2): the gate's interval is corrected for them
     liveReviewTrades: 20,     // live watchdog: the last 20 closed trades of a strategy (both books, in R)...
     liveDemoteR: -.25         // ...averaging below -0.25R demote it to the learning book until they recover
   });
@@ -580,8 +580,28 @@
       return BASE_STRATEGIES.trend.signal(candles, ind, i, params, context);
     }
   };
-  const TIMEFRAMES = Object.freeze({ trend: 1, breakout: 1, reversion: 1, trend4h: 4, emaCross4h: 4, trend4hCalm: 4 });
-  const STRATEGIES = Object.freeze({ ...BASE_STRATEGIES, trend4h, emaCross4h, trend4hCalm });
+  // Market-mood filter (3 Dec 2026, research/README.md): the 4h EMA cross, but never with the crowd at an
+  // extreme: no SHORT while the Fear & Greed index is below 25 (extreme fear), no LONG above 75 (extreme
+  // greed). Pre-registered and run once on the training window: core +0.10R, satellite +0.07R (the
+  // unfiltered cross: +0.02R / +0.04R), the only filtered variant positive in both tiers. Chosen after
+  // seeing that window, so a learning candidate; its own gate decides on forward trades. Without the
+  // index (a failed read) the filter stays out of the way.
+  const MOOD_FEAR = 25;
+  const MOOD_GREED = 75;
+  const emaCross4hMood = {
+    label: 'EMA 20/50 cross (4h), not with the crowd at an extreme', timeframe: 4, grid: emaCross4h.grid,
+    signal(candles, ind, i, params, context) {
+      const signal = emaCross4h.signal(candles, ind, i, params, context);
+      if (!signal || !context || typeof context.mood !== 'function') return signal;
+      const mood = context.mood(candles[i].t + 4 * HOUR);
+      if (mood === null) return signal;
+      if (signal.side === 'SHORT' && mood < MOOD_FEAR) return null;
+      if (signal.side === 'LONG' && mood > MOOD_GREED) return null;
+      return signal;
+    }
+  };
+  const TIMEFRAMES = Object.freeze({ trend: 1, breakout: 1, reversion: 1, trend4h: 4, emaCross4h: 4, trend4hCalm: 4, emaCross4hMood: 4 });
+  const STRATEGIES = Object.freeze({ ...BASE_STRATEGIES, trend4h, emaCross4h, trend4hCalm, emaCross4hMood });
 
   /**
    * The market's direction: Bitcoin's trend (readChart) on 4-hour bars, each known at its bar's
@@ -603,7 +623,31 @@
     }
     return found;
   }
-  const marketContext = series => (series && series.length ? { market: t => marketTrendAt(series, t) } : null);
+  // ---------- market mood: the crypto Fear & Greed index (alternative.me, daily since Feb 2018) ----------
+  /** [{ t, value }] sorted by day, from alternative.me's answer ({ data: [{ value, timestamp }] }). */
+  function parseFearGreed(answer) {
+    const rows = answer && Array.isArray(answer.data) ? answer.data : null;
+    if (!rows) throw new Error('unexpected Fear & Greed answer');
+    return rows.map(row => ({ t: Number(row.timestamp) * 1000, value: Number(row.value) }))
+      .filter(row => finite(row.t) && finite(row.value) && row.value >= 0 && row.value <= 100)
+      .sort((a, b) => a.t - b.t);
+  }
+  /** The index of the last day that was COMPLETE at time t (a day's value is used only after it ends: no look-ahead). */
+  function fearGreedAt(series, t) {
+    if (!Array.isArray(series) || !series.length) return null;
+    let lo = 0; let hi = series.length - 1; let found = null;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (series[mid].t + DAY <= t) { found = series[mid].value; lo = mid + 1; } else hi = mid - 1;
+    }
+    return found;
+  }
+  const marketContext = (series, mood = null) => {
+    const hasMarket = !!(series && series.length);
+    const hasMood = !!(mood && mood.length);
+    if (!hasMarket && !hasMood) return null;
+    return { market: hasMarket ? t => marketTrendAt(series, t) : () => null, mood: hasMood ? t => fearGreedAt(mood, t) : () => null };
+  };
 
   /**
    * The market at a glance: Bitcoin's 4-hour trend (and since when), plus breadth, the number of
@@ -761,9 +805,9 @@
    * enters at bar i+1's open; then replayPosition decides the exit on the bars after that. One
    * position at a time. Returns the trades with their R multiple (P&L / risk) after costs.
    */
-  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null } = {}) {
+  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null } = {}) {
     const strategy = STRATEGIES[strategyName];
-    const context = marketContext(market);
+    const context = marketContext(market, mood);
     const trades = [];
     let i = Math.max(from, WARMUP);
     while (i < to - 1) {
@@ -819,7 +863,7 @@
    * mean R on the first `split` of every coin's history (needs 10+ trades), then the evidence gate
    * judged ONLY on the trades in the remaining, unseen part.
    */
-  function train(candlesBySymbol, { split = .6, costs = COSTS, now = Date.now(), tests = RULES.familySize, market = null, costsBySymbol = null } = {}) {
+  function train(candlesBySymbol, { split = .6, costs = COSTS, now = Date.now(), tests = RULES.familySize, market = null, costsBySymbol = null, mood = null } = {}) {
     // Each coin's own costs when they are known (measured order books), else the common ones.
     const costOf = symbol => (costsBySymbol && costsBySymbol[symbol]) || costs;
     // The market's direction from Bitcoin's hourly bars (given, or found among the coins).
@@ -840,11 +884,11 @@
       if (!series.length) continue;
       let chosen = null;
       for (const params of STRATEGIES[name].grid) {
-        const rs = series.flatMap(s => backtest(s.candles, name, params, { from: WARMUP, to: s.cut, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries })).map(trade => trade.r);
+        const rs = series.flatMap(s => backtest(s.candles, name, params, { from: WARMUP, to: s.cut, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood })).map(trade => trade.r);
         const score = rs.length >= 10 ? mean(rs) : -Infinity;
         if (!chosen || score > chosen.score) chosen = { params, score, inSample: rs.length };
       }
-      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries }));
+      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood }));
       const gate = evidenceOfTrades(outTrades, { tests });
       strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate };
     }
@@ -1003,7 +1047,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

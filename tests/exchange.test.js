@@ -209,7 +209,7 @@ test('backtest walks the same rules over history and train judges the gate only 
   }
   const model = X.train(series, { now: 5 });
   assert.equal(model.trainedAt, 5);
-  assert.deepEqual(Object.keys(model.strategies), ['trend', 'breakout', 'reversion', 'trend4h', 'emaCross4h', 'trend4hCalm']);
+  assert.deepEqual(Object.keys(model.strategies), ['trend', 'breakout', 'reversion', 'trend4h', 'emaCross4h', 'trend4hCalm', 'emaCross4hMood']);
   assert.equal(model.strategies.trend4h.timeframe, 4, 'the 4-hour trend is trained on 4-hour bars');
   assert.equal(model.strategies.trend.timeframe, 1);
   for (const s of Object.values(model.strategies)) {
@@ -893,5 +893,37 @@ test('trend4hCalm: the 4h trend pullback, skipped while Bitcoin trades in a rang
   assert.deepEqual(S.signal(candles, ind, found, S.grid[0], { market: () => 'up' }), plain, 'a trending market: the same signal');
   assert.deepEqual(S.signal(candles, ind, found, S.grid[0]), plain, 'no market reading: the same signal');
   assert.equal(S.signal(candles, ind, found, S.grid[0], { market: () => 'range' }), null, 'Bitcoin in a range: no signal');
+  assert.equal(X.RULES.familySize, Object.keys(X.STRATEGIES).length * 2);
+});
+
+test('market mood: Fear & Greed parsed, read without look-ahead, and the 4h cross never joins the crowd at an extreme', () => {
+  const D = X.DAY;
+  const series = X.parseFearGreed({ data: [{ value: '80', timestamp: String(2 * D / 1000) }, { value: '10', timestamp: String(D / 1000) }, { value: 'x', timestamp: '0' }] });
+  assert.deepEqual(series, [{ t: D, value: 10 }, { t: 2 * D, value: 80 }], 'sorted, bad rows dropped');
+  assert.throws(() => X.parseFearGreed({}), /unexpected Fear & Greed answer/);
+  assert.equal(X.fearGreedAt(series, 1.5 * D), null, 'day 1 is not complete yet');
+  assert.equal(X.fearGreedAt(series, 2 * D), 10, 'from the end of day 1');
+  assert.equal(X.fearGreedAt(series, 3 * D + 1), 80);
+  // The filter on a known signal (the EMA cross fixture of the 4h strategy is found by search).
+  const S = X.STRATEGIES.emaCross4hMood;
+  assert.equal(X.timeframeOf('emaCross4hMood'), 4);
+  const rng = X.createRng(3);
+  let found = null;
+  for (let seed = 1; seed < 400 && !found; seed += 1) {
+    const r = X.createRng(seed);
+    let p = 100;
+    const drift = seed % 2 ? 0.004 : -0.004;
+    const candles = Array.from({ length: 420 }, (_, i) => { p *= 1 + (i > 300 ? -drift : drift) + (r() - 0.5) * 0.03; return { t: i * 4 * X.HOUR, o: p, h: p * 1.01, l: p * 0.99, c: p, v: 100 }; });
+    const ind = X.computeIndicators(candles);
+    for (let i = X.WARMUP; i < candles.length && !found; i += 1) { const s = X.STRATEGIES.emaCross4h.signal(candles, ind, i, S.grid[0]); if (s) found = { candles, ind, i, s }; }
+  }
+  assert.ok(found, 'the fixture produces an EMA cross');
+  void rng;
+  const { candles, ind, i, s } = found;
+  const at = value => ({ market: () => null, mood: () => value });
+  assert.deepEqual(S.signal(candles, ind, i, S.grid[0], at(50)), s, 'neutral mood: the same signal');
+  assert.deepEqual(S.signal(candles, ind, i, S.grid[0], at(null)), s, 'no index: the filter stays out of the way');
+  assert.equal(S.signal(candles, ind, i, S.grid[0], at(s.side === 'SHORT' ? 10 : 90)), null, 'with the crowd at an extreme: no signal');
+  assert.deepEqual(S.signal(candles, ind, i, S.grid[0], at(s.side === 'SHORT' ? 90 : 10)), s, 'against the crowd at an extreme: allowed');
   assert.equal(X.RULES.familySize, Object.keys(X.STRATEGIES).length * 2);
 });

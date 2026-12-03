@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.0: market mood (Fear & Greed), and a mood-filtered strategy
+
+- The crypto agent now reads the crypto Fear & Greed index: public, read-only, refreshed every 6 h, with a full history since 2018 for training. A day's value is used only after the day has ended.
+- `status.mood` publishes the current reading, and the daily report shows it and what it blocks.
+- New learning candidate `emaCross4hMood`: the 4h EMA cross, but no short below 25 (extreme fear) and no long above 75 (extreme greed).
+  - On the 2-year training window: core +0.10R and satellite +0.07R. The unfiltered cross: +0.02R and +0.04R.
+- `familySize` 12 → 14. The gate is unchanged. Details in `research/README.md`.
+- Equity, dollar, gold and oil sources refuse cloud readers. News (GDELT) has no cheap history. Both come later, as information first.
+
 ## 2.25.0: profit lock
 
 - New exit rule `RULES.profitLock`. When a trade's best close reaches +0.75R in profit, the stop moves to +0.25R; at +1R it moves to +0.5R. A trade that was well in profit no longer closes at zero.
