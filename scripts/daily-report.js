@@ -64,7 +64,8 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
     }
     if (exchange.news) {
       const tone = exchange.news.tone24h;
-      lines.push(`- News (GDELT, information only, decides nothing): tone ${tone === null ? 'n/a' : `${tone >= 0 ? '+' : ''}${tone.toFixed(2)}`} over 24 h (${tone === null ? '' : tone <= -2 ? 'clearly negative' : tone < -.5 ? 'negative' : tone <= .5 ? 'neutral' : 'positive'}) · ${exchange.news.days} days recorded for the future test`);
+      if (exchange.news.unavailable) lines.push(`- News (GDELT, information only): unavailable for ${exchange.news.failures} tries in a row (${exchange.news.lastError}); asked less often until it answers · ${exchange.news.days} days recorded for the future test`);
+      else lines.push(`- News (GDELT, information only, decides nothing): tone ${tone === null ? 'n/a' : `${tone >= 0 ? '+' : ''}${tone.toFixed(2)}`} over 24 h (${tone === null ? '' : tone <= -2 ? 'clearly negative' : tone < -.5 ? 'negative' : tone <= .5 ? 'neutral' : 'positive'}) · ${exchange.news.days} days recorded for the future test`);
       for (const h of exchange.news.headlines || []) lines.push(`  - ${h.title} (${h.domain})`);
     }
     if (exchange.events) lines.push(`- Economic calendar: ${exchange.events.quietNow ? 'FOMC quiet window NOW (no new positions)' : exchange.events.next ? `next FOMC statement ${exchange.events.next.slice(0, 16).replace('T', ' ')} UTC (no new positions from 24 h before to 6 h after)` : 'no FOMC date known'} · calendar known until ${exchange.events.knownUntil}`);

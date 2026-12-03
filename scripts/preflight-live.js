@@ -81,8 +81,11 @@ function readinessChecks({ exchange, account = null, now = Date.now() }) {
     text: !account || !account.linked ? 'no account linked' : `${account.provider}, ${account.viewOnly ? 'read-only' : 'NOT read-only'}, verified ${Number.isFinite(verifiedHours) ? `${Math.round(verifiedHours)} h ago` : 'never'}, ${approvals ? `${approvals} OPEN TOKEN APPROVAL(S)` : approvals === 0 ? 'no open token approvals' : 'approvals not checked'}` });
   const execution = exchange && exchange.execution && exchange.execution.coins ? exchange.execution : null;
   const measured = execution ? Object.values(execution.coins).filter(c => c.samples >= execution.minSamples).length : 0;
-  const coins = exchange && exchange.model && exchange.model.symbols ? exchange.model.symbols.length : X.SYMBOLS.length;
-  checks.push({ id: 'costs-measured', ok: measured >= coins, hard: false, text: `order-book costs measured for ${measured}/${coins} coins` });
+  // A coin the venue does not list has no order book there to measure (it is reported under venue-executable).
+  const unlistedHere = execution && execution.venue && execution.venue !== 'coinbase' && Array.isArray(execution.unlisted) ? execution.unlisted : [];
+  const symbols = exchange && exchange.model && exchange.model.symbols ? exchange.model.symbols : X.SYMBOLS;
+  const coins = symbols.filter(symbol => !unlistedHere.includes(symbol)).length;
+  checks.push({ id: 'costs-measured', ok: measured >= coins, hard: false, text: `order-book costs measured for ${measured}/${coins} coins${unlistedHere.length ? ` listed on ${execution.venueName || execution.venue} (${unlistedHere.length} not listed there)` : ''}` });
   // Could the trades be placed at all? On spot, a SHORT needs futures or margin; on a perps venue
   // (the owner's choice), a trade needs the venue to list the coin.
   const trades = (exchange && exchange.history) || [];
