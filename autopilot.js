@@ -28,6 +28,13 @@ const DEFAULTS = Object.freeze({
   learn: false, learnStake: .01, learnMinEdge: .01, pause: false, resetHalt: ''
 });
 
+// The hold check (information only): how many early exits are remembered, checked per tick, and for how long.
+const HOUR = 3600000;
+const HOLD_CHECK_LIMIT = 300;
+const HOLD_CHECKS_PER_TICK = 3;
+const HOLD_CHECK_GIVE_UP = 180 * 86400000;
+const HOLD_CHECK_MIN = 30;
+
 function freshState(options = {}) {
   const bankroll = options.bankroll || DEFAULTS.bankroll;
   return {
@@ -104,10 +111,44 @@ function createAutopilot({ fetchJson, now = () => Date.now(), state = freshState
     state.account.realized += pnl;
     state.account.trades += 1;
     if (pnl > 0) state.account.wins += 1;
-    state.history.unshift({ openedAt: held.openedAt, closedAt: new Date(now()).toISOString(), market: held.question, side: held.position.side, leverage: held.position.leverage, entry: held.position.entry, exitYes: held.lastYes, outcome, margin: held.position.margin, pnl, reason, learning: !!held.learning });
+    if (outcome === 'CLOSED') rememberForHoldCheck(id, held, pnl);
+    state.history.unshift({ id, openedAt: held.openedAt, closedAt: new Date(now()).toISOString(), market: held.question, side: held.position.side, leverage: held.position.leverage, entry: held.position.entry, exitYes: held.lastYes, outcome, margin: held.position.margin, pnl, reason, learning: !!held.learning });
     state.history.length = Math.min(state.history.length, opts.historyLimit);
     delete state.positions[id];
     say(outcome === 'CLOSED' ? (held.learning ? 'LEARN-CLOSE' : 'CLOSE') : 'SETTLE', `${held.question} — ${held.position.side} ${outcome === 'CLOSED' ? 'closed' : `resolved ${outcome}`} · ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} · ${reason}`);
+  }
+
+  // ---------- hold check, information only: what an early exit would have made held to resolution ----------
+  // Every position closed before its market resolved (stop, edge gone, kill-switch, liquidation) is
+  // remembered; once its market resolves, the payout it would have had is recorded next to what the
+  // exit made. Nothing trades on it. The pre-registered test (research/README.md) runs at 30 resolved.
+  function rememberForHoldCheck(id, held, pnl) {
+    const market = state.watch.find(item => item.id === id) || {};
+    const p = held.position;
+    state.holdCheck = state.holdCheck || [];
+    state.holdCheck.unshift({
+      id, question: held.question, side: p.side, learning: !!held.learning, closedAt: now(), endDate: market.endDate || null,
+      margin: p.margin, actualPnl: pnl, position: { side: p.side, shares: p.shares, borrowed: p.borrowed || 0, interest: p.interest || 0, margin: p.margin },
+      checkedAt: 0, outcome: null, holdPnl: null
+    });
+    state.holdCheck.length = Math.min(state.holdCheck.length, HOLD_CHECK_LIMIT);
+  }
+
+  async function checkHolds() {
+    const pending = (state.holdCheck || []).filter(item => !item.outcome
+      && now() - item.checkedAt >= HOUR
+      && (!item.endDate || !(Date.parse(item.endDate) > now())));
+    for (const item of pending.slice(0, HOLD_CHECKS_PER_TICK)) {
+      item.checkedAt = now();
+      if (now() - item.closedAt > HOLD_CHECK_GIVE_UP) { item.outcome = 'UNKNOWN'; continue; }
+      let resolution;
+      try { resolution = M.parseGammaResolution(await getMarket(item.id)); } catch (error) { continue; }
+      if (!resolution || !resolution.outcome) continue;
+      item.outcome = resolution.outcome;
+      item.holdPnl = M.settlePosition(item.position, resolution.outcome).pnl;
+      const diff = item.holdPnl - item.actualPnl;
+      say('HOLD-CHECK', `${item.question} — resolved ${resolution.outcome}: the exit made ${item.actualPnl >= 0 ? '+' : ''}${item.actualPnl.toFixed(2)}, holding would have made ${item.holdPnl >= 0 ? '+' : ''}${item.holdPnl.toFixed(2)} (${diff >= 0 ? 'holding better by' : 'the exit saved'} ${Math.abs(diff).toFixed(2)}; information only)`);
+    }
   }
 
   function prediction(market, mom) {
@@ -143,6 +184,7 @@ function createAutopilot({ fetchJson, now = () => Date.now(), state = freshState
     const started = now();
     if (!state.createdAt) state.createdAt = new Date(started).toISOString();
     await retrainIfDue(started);
+    await checkHolds();
     if (!state.watch.length || started - state.lastMarketsRefresh > opts.refreshMarketsMs) {
       try { await refreshWatchlist(); } catch (error) { say('ERROR', `market list unavailable: ${error.message}`); }
     }
@@ -272,6 +314,34 @@ function forwardEvidence(history, { learning, now = Date.now() } = {}) {
   };
 }
 
+/**
+ * The hold check: early exits whose markets have resolved, what the exits made against holding to
+ * resolution, and a seeded bootstrap 95% interval of the per-$1-margin difference (hold − exit).
+ * Information only; the verdict stays 'collecting' until HOLD_CHECK_MIN exits have resolved.
+ */
+function holdCheckSummary(list) {
+  const all = list || [];
+  const done = all.filter(item => item.outcome && item.outcome !== 'UNKNOWN' && Number.isFinite(item.holdPnl));
+  const diffs = done.map(item => (item.holdPnl - item.actualPnl) / item.margin);
+  const mean = diffs.length ? diffs.reduce((sum, value) => sum + value, 0) / diffs.length : 0;
+  const rng = M.createRng(20261203);
+  const boots = [];
+  for (let rep = 0; rep < 2000 && diffs.length; rep += 1) {
+    let total = 0;
+    for (let i = 0; i < diffs.length; i += 1) total += diffs[Math.floor(rng() * diffs.length)];
+    boots.push(total / diffs.length);
+  }
+  boots.sort((a, b) => a - b);
+  const ci = boots.length ? [boots[Math.floor(.025 * boots.length)], boots[Math.ceil(.975 * boots.length) - 1]] : [0, 0];
+  const round = value => Math.round(value * 100) / 100;
+  const verdict = done.length < HOLD_CHECK_MIN ? 'collecting' : ci[0] > 0 ? 'holding-better' : ci[1] < 0 ? 'exits-better' : 'no-difference';
+  return {
+    resolved: done.length, pending: all.filter(item => !item.outcome).length, unknown: all.filter(item => item.outcome === 'UNKNOWN').length,
+    actualPnl: round(done.reduce((sum, item) => sum + item.actualPnl, 0)), holdPnl: round(done.reduce((sum, item) => sum + item.holdPnl, 0)),
+    meanDiff: round(mean * 1000) / 1000, ci: ci.map(value => Math.round(value * 1000) / 1000), needed: HOLD_CHECK_MIN, verdict
+  };
+}
+
 /** Public summary of the state (what the Live Board shows): no model parameters. */
 function statusOf(state, { now = Date.now() } = {}) {
   const model = state.model;
@@ -283,7 +353,9 @@ function statusOf(state, { now = Date.now() } = {}) {
     positions: Object.entries(state.positions).map(([id, held]) => ({ id, ...held, endDate: (state.watch.find(market => market.id === id) || {}).endDate || null })),
     watching: state.watch.length,
     history: state.history.slice(0, 100), log: state.log.slice(0, 100), trainings: (state.trainings || []).slice(0, 30),
-    forward: { learning: forwardEvidence(state.history, { learning: true, now }), gated: forwardEvidence(state.history, { learning: false, now }) }
+    forward: { learning: forwardEvidence(state.history, { learning: true, now }), gated: forwardEvidence(state.history, { learning: false, now }) },
+    // Information only: early exits against holding to resolution (research/README.md, pre-registered).
+    holdCheck: holdCheckSummary(state.holdCheck)
   };
 }
 
@@ -351,4 +423,4 @@ async function main() {
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exit(1); });
 
-module.exports = { TRAINING_SAMPLING, createAutopilot, freshState, makeFetchJson, loadState, saveState, parseArgs, forwardEvidence, statusOf, LIVE_RULES };
+module.exports = { TRAINING_SAMPLING, createAutopilot, freshState, makeFetchJson, loadState, saveState, parseArgs, forwardEvidence, holdCheckSummary, statusOf, LIVE_RULES };

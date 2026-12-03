@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { TRAINING_SAMPLING, createAutopilot, freshState, loadState, saveState, parseArgs, makeFetchJson, forwardEvidence, statusOf } = require('../autopilot.js');
+const { TRAINING_SAMPLING, createAutopilot, freshState, loadState, saveState, parseArgs, makeFetchJson, forwardEvidence, holdCheckSummary, statusOf } = require('../autopilot.js');
 
 const DAY = 86400000;
 // A deliberately optimistic calibration model whose evidence gate is open (trades when allowed).
@@ -301,4 +301,46 @@ test('a 50-50 resolution (a cancelled game) settles at $0.50 a share instead of 
   const payout = held.position.shares * .5 - (held.position.borrowed || 0) - (held.position.interest || 0);
   assert.ok(Math.abs(state.account.cash - (cashBefore + Math.max(0, payout))) < 1e-6);
   assert.ok(!state.watch.some(market => market.id === id), 'it leaves the watchlist');
+});
+
+test('hold check, information only: an early exit is compared with holding it to resolution, and never changes a trade', async () => {
+  const { pilot, state, fake, advance } = setup();
+  await pilot.tick();
+  const [sold] = Object.keys(state.positions);
+  fake.markets.get(sold).price = .80;                        // past the entry belief: the position closes early
+  state.model = { ...state.model, gate: { open: false } };
+  await pilot.tick();
+  const exit = state.history.find(trade => trade.outcome === 'CLOSED');
+  assert.equal(exit.id, sold, 'the history keeps the market id');
+  assert.equal(state.holdCheck.length, 1);
+  assert.equal(state.holdCheck[0].outcome, null, 'pending until the market resolves');
+
+  // Before its end date the market is not asked about; after it, at most once an hour.
+  advance(41 * DAY);
+  Object.assign(fake.markets.get(sold), { closed: true, price: 1 });
+  await pilot.tick();
+  const item = state.holdCheck.find(entry => entry.id === sold);
+  assert.equal(item.outcome, 'YES');
+  assert.ok(item.holdPnl > item.actualPnl, 'the YES position would have won at $1');
+  assert.ok(Math.abs(item.holdPnl - (item.position.shares - item.position.borrowed - item.position.interest - item.margin)) < 1e-9);
+  assert.match(state.log.map(entry => entry.kind).join(' '), /HOLD-CHECK/);
+  const booked = state.history.reduce((sum, trade) => sum + trade.pnl, 0);
+  assert.ok(Math.abs(state.account.realized - booked) < 1e-6, 'the check books nothing: realized is exactly the closed trades');
+  assert.ok(!state.history.some(trade => trade.outcome === 'YES' && trade.id === sold), 'and never settles the exited position again');
+
+  const summary = statusOf(state).holdCheck;
+  assert.ok(summary.resolved >= 1);
+  assert.equal(summary.verdict, 'collecting', 'one exit proves nothing');
+  assert.equal(summary.needed, 30);
+});
+
+test('hold check summary: the verdict needs 30 resolved exits and a 95% interval clear of zero', () => {
+  const row = (actualPnl, holdPnl) => ({ margin: 100, actualPnl, holdPnl, outcome: 'NO' });
+  assert.equal(holdCheckSummary([]).verdict, 'collecting');
+  assert.equal(holdCheckSummary(Array.from({ length: 29 }, () => row(-50, 50))).verdict, 'collecting');
+  assert.equal(holdCheckSummary(Array.from({ length: 30 }, (_, i) => row(-50, i % 3 ? 50 : -100))).verdict, 'holding-better');
+  assert.equal(holdCheckSummary(Array.from({ length: 30 }, (_, i) => row(-30, i % 3 ? -100 : 20))).verdict, 'exits-better');
+  assert.equal(holdCheckSummary(Array.from({ length: 30 }, (_, i) => row(-50, i % 2 ? 50 : -150))).verdict, 'no-difference');
+  const mixed = holdCheckSummary([row(-10, 20), { margin: 100, actualPnl: -5, holdPnl: null, outcome: null }, { margin: 100, actualPnl: -5, holdPnl: null, outcome: 'UNKNOWN' }]);
+  assert.deepEqual([mixed.resolved, mixed.pending, mixed.unknown, mixed.actualPnl, mixed.holdPnl], [1, 1, 1, -10, 20]);
 });

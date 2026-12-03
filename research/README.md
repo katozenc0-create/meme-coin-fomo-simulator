@@ -439,3 +439,13 @@ On these three weeks, closing everything at +1R would have moved the mean from �
 - **Rule:** no LONG on a day whose tone is in the bottom 10% (news clearly worse than usual). No SHORT on a day in the top 10%.
 - **Run:** once, when 180 days are recorded (about June 2027), on the forward trades and the training window of that time, plain against filtered.
 - **Adoption:** as for macro. One shared entry rule only if at least 4 of the strategies positive at that time improve in both tiers and none loses more than 0.01R. Otherwise information only.
+
+## Polymarket hold check (3 Dec 2026): pre-registered, to be read at 30 resolved early exits
+
+**Why.** A one-off look found 10 resolved early exits: −$593 as exited against −$400 held to resolution. Three trades made the difference, and the exits also cut 4 losers that got worse. That is too few to decide anything. From 2.32.0 the agent records every early exit and, once its market resolves, what holding would have paid (`status.holdCheck`).
+
+**Pre-registered now:**
+- **Measure:** per early exit, (held P&L − exit P&L) / margin; the mean, with a seeded bootstrap 95% interval.
+- **Read once:** when 30 early exits have resolved.
+- **If the interval is above zero** (`holding-better`): the steward proposes ONE looser exit variant (for example: no stop-loss, close only when the edge is gone). It is tested on the walk-forward of resolved markets and needs the usual gate. It is never switched on from this check alone.
+- **If it is below zero** (`exits-better`) **or straddles zero:** the exits stay as they are, and the check keeps running as information.
