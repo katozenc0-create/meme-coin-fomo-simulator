@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.31.0: super agent, phase 5: news (GDELT), information only, recorded for a future test
+
+- The agent reads GDELT every hour, with two requests spaced 6 s apart, as GDELT asks: the average tone of English crypto news over 24 h, and the five latest headlines.
+- `status.news` and the daily report show them. Nothing trades on them, and a test checks that news never changes a trade.
+- Headlines are untrusted data. They are kept as plain, trimmed text with markup and control characters removed, and only https links are kept. Their text is never followed.
+- **Why information only.** GDELT's search covers just the last 3 months, so no news rule can be tested on 2 years now. The agent records each complete day's tone (`news.days`, up to 400) to build its own history. The test is pre-registered now, in `research/README.md`, to run once 180 days exist.
+- This sandbox's shared address is rate-limited by GDELT, so the live read is verified on the server (Railway) after deploy.
+
 ## 2.30.1: the Live Board always opens on two screens
 
 - The board now opens on exactly two screens, as the owner asked:

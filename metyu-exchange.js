@@ -711,6 +711,32 @@
     return k >= n ? rows[k][1] / rows[k - n][1] - 1 : null;
   }
 
+  // ---------- news, information only: GDELT (super-agent roadmap, phase 5) ----------
+  // GDELT's DOC API covers only the last 3 months, so a news rule cannot be tested on 2 years yet.
+  // The agent records each day's average news tone to build that history; the pre-registered test
+  // (research/README.md) runs once 180 days exist. Headlines are untrusted text: kept as plain,
+  // trimmed strings and never interpreted.
+  const GDELT_TIME = s => { const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(String(s || '')); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN; };
+  const plainText = (value, max) => String(value || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  /** GDELT timelinetone JSON as sorted [time ms, tone] rows. */
+  function parseGdeltTone(answer) {
+    const series = answer && Array.isArray(answer.timeline) ? answer.timeline[0] : null;
+    if (!series || !Array.isArray(series.data)) throw new Error('unexpected GDELT tone answer');
+    return series.data.map(row => [GDELT_TIME(row.date), Number(row.value)]).filter(([t, v]) => finite(t) && finite(v)).sort((a, b) => a[0] - b[0]);
+  }
+  /** GDELT artlist JSON as [{ title, domain, url, at }] (plain text, https links only). */
+  function parseGdeltArticles(answer) {
+    if (!answer || !Array.isArray(answer.articles)) throw new Error('unexpected GDELT article answer');
+    return answer.articles.map(a => ({ title: plainText(a.title, 140), domain: plainText(a.domain, 60), url: /^https:\/\/[^\s"'<>]+$/.test(String(a.url || '')) ? String(a.url).slice(0, 300) : null, at: GDELT_TIME(a.seendate) }))
+      .filter(a => a.title && finite(a.at));
+  }
+  /** Daily mean tone: [[dayStart, mean]] for the days in the rows. */
+  function dailyTone(rows) {
+    const days = new Map();
+    for (const [t, v] of rows) { const d = Math.floor(t / DAY) * DAY; const e = days.get(d) || [0, 0]; days.set(d, [e[0] + v, e[1] + 1]); }
+    return [...days.entries()].sort((a, b) => a[0] - b[0]).map(([d, [sum, n]]) => [d, Math.round(sum / n * 1000) / 1000]);
+  }
+
   // ---------- the crowd: Hyperliquid's hourly funding (research/crowding.js) ----------
   /** Mean hourly funding over the 24 hours before t, from sorted [time, rate] rows; null with fewer than 12 hours. */
   function fundingMeanAt(rows, t) {
@@ -1136,7 +1162,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

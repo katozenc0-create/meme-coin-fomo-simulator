@@ -59,6 +59,11 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
       const signed = v => (v === null || v === undefined ? 'n/a' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`);
       lines.push(`- Macro (information only, decides nothing): dollar ${signed(exchange.macro.dollar20d)} and gold ${signed(exchange.macro.gold20d)} over 20 days (EUR/USD ${exchange.macro.eurusd}, gold $${Math.round(exchange.macro.gold || 0)}, ${exchange.macro.day})`);
     }
+    if (exchange.news) {
+      const tone = exchange.news.tone24h;
+      lines.push(`- News (GDELT, information only, decides nothing): tone ${tone === null ? 'n/a' : `${tone >= 0 ? '+' : ''}${tone.toFixed(2)}`} over 24 h (${tone === null ? '' : tone <= -2 ? 'clearly negative' : tone < -.5 ? 'negative' : tone <= .5 ? 'neutral' : 'positive'}) · ${exchange.news.days} days recorded for the future test`);
+      for (const h of exchange.news.headlines || []) lines.push(`  - ${h.title} (${h.domain})`);
+    }
     if (exchange.events) lines.push(`- Economic calendar: ${exchange.events.quietNow ? 'FOMC quiet window NOW (no new positions)' : exchange.events.next ? `next FOMC statement ${exchange.events.next.slice(0, 16).replace('T', ' ')} UTC (no new positions from 24 h before to 6 h after)` : 'no FOMC date known'} · calendar known until ${exchange.events.knownUntil}`);
     if (exchange.crowd) lines.push(`- Crowding filter (Hyperliquid funding): ${exchange.crowd.ready}/${exchange.crowd.coins} coins have their funding history filled${exchange.crowd.ready < exchange.crowd.coins ? ' (the filter stays out of the way for the rest until they are)' : ''}`);
     if (f) lines.push(`- Forward test (normal book): ${f.trades} trades over ${f.weeks ?? '?'} weeks, mean ${f.meanR.toFixed(2)}R`);

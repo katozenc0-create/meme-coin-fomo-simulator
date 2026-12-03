@@ -23,7 +23,7 @@ const Lab = require('./metyu-lab.js');
 const HOUR = X.HOUR;
 const DEFAULTS = Object.freeze({
   bankroll: 10000, symbols: X.SYMBOLS, trainBars: 3000, retrainHours: 24, trainRetryMs: HOUR, stressDays: 0, stressRetryMs: 6 * HOUR, execProbes: 0, venue: 'coinbase',
-  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingCalls: 0, macro: false, liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
+  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingCalls: 0, macro: false, news: false, newsGapMs: 6000, liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
 });
 const MINUTE = 60000;
 const QUARTER = 15 * MINUTE;
@@ -291,6 +291,32 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       };
     } catch (error) {
       say('ERROR', `macro (Kraken EUR/USD, PAXG): ${error.message} (information only, nothing depends on it)`);
+    }
+  }
+
+  // ---------- news, information only: GDELT tone and headlines about crypto (read-only; hourly) ----------
+  // GDELT asks for at most one request every 5 s: the two reads are spaced by newsGapMs.
+  const NEWS_QUERY = encodeURIComponent('(bitcoin OR crypto OR cryptocurrency) sourcelang:english');
+  async function refreshNews() {
+    if (!opts.news) return;
+    if (state.news && now() - (state.news.triedAt || 0) < HOUR) return;
+    state.news = { ...(state.news || {}), triedAt: now() };
+    try {
+      const tone = X.parseGdeltTone(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${NEWS_QUERY}&mode=timelinetone&timespan=3d&format=json`));
+      if (opts.newsGapMs > 0) await new Promise(resolve => setTimeout(resolve, opts.newsGapMs));
+      const articles = X.parseGdeltArticles(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${NEWS_QUERY}&mode=artlist&maxrecords=5&sort=datedesc&format=json`));
+      const recent = tone.filter(([t]) => t > now() - X.DAY);
+      // The day history grows over time (GDELT keeps only 3 months): complete days only, the last 400.
+      const days = new Map((state.news.days || []).map(([d, v]) => [d, v]));
+      for (const [d, v] of X.dailyTone(tone)) if (d + X.DAY <= now()) days.set(d, v);
+      state.news = {
+        triedAt: now(), fetchedAt: now(),
+        tone24h: recent.length ? Math.round(recent.reduce((sum, [, v]) => sum + v, 0) / recent.length * 100) / 100 : null,
+        headlines: articles.slice(0, 5),
+        days: [...days.entries()].sort((a, b) => a[0] - b[0]).slice(-400)
+      };
+    } catch (error) {
+      say('ERROR', `news (GDELT): ${error.message} (information only, nothing depends on it)`);
     }
   }
 
@@ -609,6 +635,7 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     // The market's direction (Bitcoin's 4-hour trend) for strategies that trade only with it.
     await refreshMood();
     await refreshMacro();
+    await refreshNews();
     const marketSeries = X.marketTrendSeries(series['BTC-USD'], t);
     const mood = moodSeries();
     // Strategies grouped by timeframe: each group acts once per closed bar of its own timeframe.
@@ -760,6 +787,8 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     market: market ? { ...market, since: market.since ? new Date(market.since).toISOString() : null } : null,
     // Macro, information only: the dollar's and gold's change over 20 complete days (percent).
     macro: state.macro && state.macro.fetchedAt ? { dollar20d: state.macro.dollar20d, gold20d: state.macro.gold20d, eurusd: state.macro.eurusd, gold: state.macro.gold, day: state.macro.day, fetchedAt: new Date(state.macro.fetchedAt).toISOString() } : null,
+    // News, information only: GDELT's average tone about crypto over 24 h, the latest headlines, and how many days are recorded.
+    news: state.news && state.news.fetchedAt ? { tone24h: state.news.tone24h, headlines: (state.news.headlines || []).slice(0, 3), days: (state.news.days || []).length, fetchedAt: new Date(state.news.fetchedAt).toISOString() } : null,
     // The economic calendar: the next FOMC statement, whether entries are paused now, and how far the calendar goes.
     events: (() => {
       const next = X.nextEvent(now);
@@ -847,7 +876,7 @@ async function main() {
   const state = loadState(args.state, { bankroll: args.bankroll });
   const getJson = makeGetJson();
   const pause = args.pause || /^(1|true|yes|on)$/i.test(process.env.METYU_PAUSE || '');
-  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), macro: true, ...(args.symbols ? { symbols: args.symbols } : {}) } });
+  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), macro: true, news: true, ...(args.symbols ? { symbols: args.symbols } : {}) } });
   console.log(`Metyu exchange autopilot · virtual money only · ${Object.keys(state.positions).length} open · learning book ${args.learn ? 'on' : 'off'} · state ${args.state}`);
   for (;;) {
     try {
