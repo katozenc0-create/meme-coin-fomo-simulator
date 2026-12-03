@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.22.0: the strategy lab grows to 8 families
+
+- The weekly strategy lab (`metyu-lab.js`) now tests 8 families, 32 variants: MACD momentum, narrow-range breakout and Keltner trend are new.
+- All three new families passed the promotion rule on the 2018–2024 episodes, then lost in both tiers on the training window. They are recorded as rejected (`REJECTED`, `research/README.md`), and the engine and the evidence gate are unchanged.
+
 ## 2.21.6: fewer rate-limit errors from Hyperliquid
 
 - A 429 from the venue now waits as asked before its one retry: `Retry-After`, capped at 10 s, or 3 s when the header is missing. Before, it waited 0.8 s, which is too short for a rate limit.

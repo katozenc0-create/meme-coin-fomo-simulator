@@ -113,6 +113,50 @@ const FAMILIES = {
       if (closePos > .75 && b.c > ind.ema50[i] + 2 * a) return { side: 'SHORT', stop: b.h + p.stopAtr * a, target: ind.ema20[i] };
       return null;
     }
+  },
+  // Added 3 Dec 2026 (the owner asked to widen strategy development before the 14 Dec decision).
+  // 6. MACD momentum: the MACD histogram turns positive (negative) while ADX shows a real trend, in
+  //    the direction of EMA200.
+  'MACD momentum': {
+    timeframes: [4, 24],
+    grid: [{ minAdx: 25, stopAtr: 2.5, targetAtr: 6 }, { minAdx: 20, stopAtr: 3, targetAtr: 8 }],
+    signal(c, ind, i, p) {
+      if (i < 2) return null;
+      const h0 = ind.macd.hist[i - 1], h1 = ind.macd.hist[i], a = ind.atr[i], price = c[i].c;
+      if (!Number.isFinite(h0) || !Number.isFinite(h1) || !(ind.adx.adx[i] >= p.minAdx)) return null;
+      if (h0 <= 0 && h1 > 0 && price > ind.ema200[i]) return { side: 'LONG', stop: price - p.stopAtr * a, target: price + p.targetAtr * a };
+      if (h0 >= 0 && h1 < 0 && price < ind.ema200[i]) return { side: 'SHORT', stop: price + p.stopAtr * a, target: price - p.targetAtr * a };
+      return null;
+    }
+  },
+  // 7. Narrow-range breakout (NR7): the narrowest bar of the last 7, then a close beyond its high/low,
+  //    in the direction of EMA50 (a quiet bar before a move).
+  'narrow-range breakout': {
+    timeframes: [4, 24],
+    grid: [{ look: 7, stopAtr: 1.5, targetAtr: 4 }, { look: 7, stopAtr: 2.5, targetAtr: 6 }],
+    signal(c, ind, i, p) {
+      if (i < p.look + 2) return null;
+      const prev = c[i - 1], range = b => b.h - b.l;
+      for (let k = i - p.look; k < i - 1; k += 1) if (range(c[k]) <= range(prev)) return null;
+      const a = ind.atr[i], price = c[i].c;
+      if (price > prev.h && price > ind.ema50[i]) return { side: 'LONG', stop: price - p.stopAtr * a, target: price + p.targetAtr * a };
+      if (price < prev.l && price < ind.ema50[i]) return { side: 'SHORT', stop: price + p.stopAtr * a, target: price - p.targetAtr * a };
+      return null;
+    }
+  },
+  // 8. Keltner trend ride: a close beyond EMA20 +/- k ATR while EMA50 is on the same side of EMA200
+  //    (a strong push inside an established trend).
+  'Keltner trend': {
+    timeframes: [4, 24],
+    grid: [{ k: 1.5, stopAtr: 2.5, targetAtr: 6 }, { k: 2, stopAtr: 3, targetAtr: 8 }],
+    signal(c, ind, i, p) {
+      if (i < 2) return null;
+      const a = ind.atr[i], price = c[i].c, prevPrice = c[i - 1].c;
+      const upper = j => ind.ema20[j] + p.k * ind.atr[j], lower = j => ind.ema20[j] - p.k * ind.atr[j];
+      if (ind.ema50[i] > ind.ema200[i] && price > upper(i) && prevPrice <= upper(i - 1)) return { side: 'LONG', stop: price - p.stopAtr * a, target: price + p.targetAtr * a };
+      if (ind.ema50[i] < ind.ema200[i] && price < lower(i) && prevPrice >= lower(i - 1)) return { side: 'SHORT', stop: price + p.stopAtr * a, target: price - p.targetAtr * a };
+      return null;
+    }
   }
 };
 
@@ -157,6 +201,12 @@ function runLab(data, { families = FAMILIES, engine = ENGINE, episodes = H.EPISO
 }
 // Lab families already in the engine, and promoted ones the gate already rejected (research/README.md).
 const ENGINE = Object.freeze({ 'EMA cross@4': 'emaCross4h' });
-const REJECTED = Object.freeze({ 'channel breakout@4': '26 Nov 2026: core -0.11R, satellite -0.13R' });
+const REJECTED = Object.freeze({
+  'channel breakout@4': '26 Nov 2026: core -0.11R, satellite -0.13R',
+  // 3 Dec 2026: promoted on the episodes, negative in both tiers on the training window (out of sample).
+  'Keltner trend@4': '3 Dec 2026: core -0.12R, satellite -0.09R',
+  'narrow-range breakout@4': '3 Dec 2026: core -0.11R, satellite -0.10R',
+  'MACD momentum@4': '3 Dec 2026: core -0.05R, satellite -0.01R'
+});
 
 module.exports = { FAMILIES, PROMOTION, ENGINE, REJECTED, evaluate, run, runLab };
