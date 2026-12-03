@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.33.1: wallet law: Fomo transfer tickets use Perps → Deposit
+
+- On the first real ticket (3 Dec), Fomo refused a send from the wallet to the perps account: both are the same Fomo account.
+- The tickets between Fomo and Hyperliquid now give the app's own steps: Perps → Deposit, and the Perps section's move back for the reverse. There is no address to copy. The first ticket was cancelled unused.
+
 ## 2.33.0: the wallet law
 
 The owner adopted the wallet law for the whole ecosystem (`docs/WALLET-LAW.md`):

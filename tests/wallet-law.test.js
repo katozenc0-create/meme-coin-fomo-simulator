@@ -56,7 +56,10 @@ test('Article 2: a transfer ticket needs the owner\'s command and linked account
   assert.equal(t.signer, 'owner');
   assert.equal(t.status, 'awaiting-owner-approval');
   assert.equal(Date.parse(t.expiresAt) - NOW, Law.TICKET_TTL_MS);
-  assert.match(t.steps.join(' '), /sign it yourself/);
+  assert.match(t.steps.join(' '), /Perps section and tap Deposit/, 'Fomo holds both: the in-app deposit, never a send');
+  assert.match(t.steps.join(' '), /Enter 50 USDC/);
+  assert.ok(!/receiving address/.test(t.steps.join(' ')), 'no address to copy on the in-app route');
+  assert.match(Law.transferTicket({ from: 'hyperliquid', to: 'fomo', amount: 20, command: COMMAND }, { linked: LINKED, now: NOW }).ticket.steps.join(' '), /move funds back to your wallet/);
   assert.equal(Law.transferTicket({ from: 'fomo', to: 'hyperliquid', amount: 50, command: COMMAND }, { linked: LINKED, now: NOW }).ticket.id, t.id, 'the id is deterministic');
   const no = (req, linked = LINKED) => { const r = Law.transferTicket(req, { linked, now: NOW }); assert.equal(r.ok, false); return r.problems.join(' | '); };
   assert.match(no({ from: 'fomo', to: 'hyperliquid', amount: 50 }), /no command from the owner/);
@@ -93,6 +96,7 @@ test('the ticket script: steps from the published link state, approval by id, no
   assert.match(text, /# Transfer ticket T-20261204-\w{6}/);
   assert.match(text, /25 USDC: Fomo wallet \(Solana\) → Hyperliquid perps account/);
   assert.match(text, /Metyu can sign: no · sent: 0/);
+  assert.match(text, /Perps section and tap Deposit/);
   const id = JSON.parse(fs.readFileSync(saved, 'utf8')).id;
   assert.equal(T.main(['--approve', saved, '--text', `onaylıyorum ${id}`, '--now', '2026-12-04T10:00:00Z'], { out }), 0);
   assert.match(text, /Approved\. Now sign it yourself/);

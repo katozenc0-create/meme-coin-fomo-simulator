@@ -41,6 +41,8 @@ Metyu (Claude, as the steward) is responsible for these three tasks:
       - at most $100 into the dedicated Hyperliquid account (plan step 8).
 
       It gets an id such as `T-20261204-3F9A2C`, the exact steps, `sent: 0` and an expiry of 24 h.
+
+      **Fomo holds both accounts under one login.** A send from the wallet to the perps account is refused ("same account", found on 3 Dec 2026). The ticket's steps therefore use the app's own **Perps → Deposit** (and the Perps section's move back to the wallet for the reverse). There is no address to copy.
    3. **Approval.** The owner writes `onaylıyorum T-20261204-3F9A2C`. A vague "yes" does not count.
    4. **Signature.** The owner sends it in their own app and signs it. Metyu cannot sign: it holds no key, and Article 1 forbids the code.
    5. **Confirmation.** On the next account sync, Metyu confirms read-only from the chain that the money arrived.
