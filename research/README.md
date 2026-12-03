@@ -274,3 +274,32 @@ The 24h variants had no trades, because daily bars need about 210 days of warm-u
 - No filtered variant passes the gate.
 
 The filtered 4h trend is the only one not negative in both tiers. Following the steward's rule, it joins as a **learning candidate**, `trend4hCalm`, and `familySize` goes from 10 to 12. It was chosen after seeing this window, so only fresh forward trades can prove it, and its own gate decides. The 1h trend and the breakout keep their unfiltered form.
+
+## Crypto: taking profit, re-examined on the live record (3 Dec 2026)
+
+**The owner's observation** after three weeks of watching: trades reach a profit, do not sell, and then close at the low or at a loss.
+
+**Measured on the live record.** For the last 142 closed trades, the best price while open was read from 15-minute Coinbase bars:
+
+| Best point while open | Trades | Ended ≤ 0 | Mean exit |
+|---|---|---|---|
+| reached +0.5R | 89 (63%) | **31 (35%)** | +0.51R |
+| reached +1R | 55 (39%) | 3 | +0.93R (peak +1.48R: 0.55R given back) |
+| reached +1.5R | 21 | 0 | +1.34R |
+
+On these three weeks, closing everything at +1R would have moved the mean from −0.014R to +0.013R. The observation is right for this period, which was mostly a flat market.
+
+**Tested on the training window** (the last ~2 years, out of sample, all 6 strategies in both tiers, each an A/B dry run on the same data):
+
+| Exit rule | Mean change in R per strategy |
+|---|---|
+| In a Bitcoin range, cap the target at +1R | +0.007 (from −0.013 to +0.035; noise) |
+| Move the stop to break-even at +0.5R | −0.016 (worse; satellite reversion −0.22) |
+
+**Verdict.**
+- Over two years, profit-taking rules barely change the result, and the break-even rule hurts.
+- This matches the 2018–2024 exit study.
+- Losers outweigh winners because the entries have no edge after costs; the exits are not the main cause.
+- The exits stay as they are. The edge has to come from entries, which the gate judges, for example the new `trend4hCalm`.
+
+**Now measured on every trade.** Each closed trade records `peakR`, its best close while open. The daily report shows "profit given back", so this can be followed forward instead of judged from a few weeks.
