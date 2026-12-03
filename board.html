@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-AgQEfqfV5yreazSNIBIxLu1J6/klMaVJZ+AV0Y0WZ4A=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-YY4ejADjXyexGgXBzapWpTM/Ws/eBUMfw5K96ccLnMA=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0a140e" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -43,6 +43,9 @@
     /* The simple board (the default): the live overview and the Metyu terminal only. Everything else
        is one tap away ("All panels"), kept in the page so the wallet, account and agents still run. */
     body.compact .board-extra { display: none !important; }
+    /* The simple board shows the two wallets, the live figures, the open positions and the terminal:
+       the finer detail (market, gates, real-money path, health, the last 24 h) is under "All panels". */
+    body.compact .ov-detail { display: none !important; }
     .rm-steps { margin: 6px 0 0; padding: 0; list-style: none; font: 11px/1.6 Consolas, monospace; color: var(--muted); }
     .rm-steps li::before { content: '○ '; }
     .rm-steps li.done { color: var(--green); }
@@ -235,20 +238,20 @@
       <div class="ov-real" id="ovPerpsLine"><span><span class="kind real">REAL · READ-ONLY</span> 2 · Fomo perps (Hyperliquid)</span><strong id="ovPerps">not linked</strong><span id="ovPerpsSub">link a public 0x address in the wallet panel</span><button type="button" class="ov-link" id="ovPerpsLink" data-go="pAddress" hidden>Link →</button></div>
       <p class="ov-realtotal" id="ovRealTotal" hidden></p>
       <p class="ov-group">Virtual money · paper trading</p>
-      <p class="note ov-market" id="ovMarket" hidden></p>
+      <p class="note ov-market ov-detail" id="ovMarket" hidden></p>
       <div class="stats ov-stats">
         <div class="stat"><span>Crypto equity · live</span><strong id="ovEquity">—</strong><small id="ovEquitySub"></small></div>
         <div class="stat"><span>Today (UTC)</span><strong id="ovToday">—</strong><small id="ovTodaySub"></small></div>
         <div class="stat"><span>Open · unrealized</span><strong id="ovOpen">—</strong><small id="ovOpenSub"></small></div>
-        <div class="stat"><span>Evidence gates</span><strong id="ovGates">—</strong><small id="ovGatesSub"></small></div>
-        <div class="stat"><span>Real money</span><strong id="ovLive">—</strong><small id="ovLiveSub"></small></div>
-        <div class="stat"><span>Health</span><strong id="ovHealth">—</strong><small id="ovHealthSub"></small></div>
+        <div class="stat ov-detail"><span>Evidence gates</span><strong id="ovGates">—</strong><small id="ovGatesSub"></small></div>
+        <div class="stat ov-detail"><span>Real money</span><strong id="ovLive">—</strong><small id="ovLiveSub"></small></div>
+        <div class="stat ov-detail"><span>Health</span><strong id="ovHealth">—</strong><small id="ovHealthSub"></small></div>
       </div>
       <h3 id="ovPosHead">Open positions · live prices</h3>
       <ul class="ov-list" id="ovPositions"></ul>
-      <h3>Last 24 hours</h3>
-      <ul class="ov-list" id="ovDigest"></ul>
-      <div id="ovRealMoney" hidden>
+      <h3 class="ov-detail">Last 24 hours</h3>
+      <ul class="ov-list ov-detail" id="ovDigest"></ul>
+      <div class="ov-detail" id="ovRealMoney" hidden>
         <h3>Real money · orders that would be sent</h3>
         <ul class="ov-list" id="ovTickets"></ul>
         <details class="rm-path" id="ovPath"><summary id="ovPathHead">Path to real money</summary><ol class="rm-steps" id="ovSteps"></ol></details>
@@ -2069,7 +2072,7 @@
           const sinceText = Number.isFinite(since) ? ` for ${since < 2 * 86400000 ? `${Math.max(1, Math.round(since / 3600000))} h` : `${Math.round(since / 86400000)} days`}` : '';
           const b = market.breadth || {};
           $('#ovMarket').textContent = `Market: BTC 4h ${word}${sinceText} · coins ${b.down || 0} down · ${b.range || 0} range · ${b.up || 0} up`;
-          $('#ovMarket').className = `note ov-market ${market.btc4h === 'up' ? 'positive' : market.btc4h === 'down' ? 'negative' : ''}`;
+          $('#ovMarket').className = `note ov-market ov-detail ${market.btc4h === 'up' ? 'positive' : market.btc4h === 'down' ? 'negative' : ''}`;
         }
         setStat('ovEquity', formatMoney(equity), `${plusMoney(equity - account.bankroll)} since start (${((equity / account.bankroll - 1) * 100).toFixed(1)}%)`, equity - account.bankroll);
         const dayStart = account.dayStartEquity > 0 && account.day === new Date().toISOString().slice(0, 10) ? account.dayStartEquity : null;

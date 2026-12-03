@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.28.1: a simpler Live Board (the owner's choice)
+
+- The simple board, which is the default, now shows only:
+  - the two real wallets;
+  - the live figures: equity, today and open/unrealized;
+  - the open positions;
+  - the terminal.
+- The market line, the evidence gates, the real-money status and path, health and the last 24 hours moved under **All panels**. They are still on the page, one tap away.
+- Service worker cache `metyu-shell-v13`.
+
 ## 2.28.0: super agent, phase 2: never join a crowded side (Hyperliquid funding)
 
 - **Research** (`research/crowding.js`, pre-registered and committed before any result). The crowd is read from each coin's mean hourly Hyperliquid funding over the previous 24 hours. A long is skipped above 0.00375%/h (crowded, paying longs). A short is skipped below 0 (crowded, paying shorts). The filter was run once over 2 years, 30 coins and both tiers. It lifted 6 of 7 strategies in at least one tier.
