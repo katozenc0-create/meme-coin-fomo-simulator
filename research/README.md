@@ -429,3 +429,13 @@ On these three weeks, closing everything at +1R would have moved the mean from â
 - The satellite tier gains a lot, but the core tier is mixed. Splitting the rule by tier now would be fitting to this one window.
 - The dollar and gold are shown in the daily report as information only.
 - If a later, fresh window repeats the satellite gain, a tier-specific rule can be pre-registered then.
+
+## News: GDELT tone (4 Dec 2026): pre-registered, to be run once 180 days are recorded
+
+**Why later.** GDELT's DOC API searches only the last 3 months, so a news rule cannot be tested on the 2-year window. From 2.31.0 the agent records each complete day's average tone of English crypto news (`state.news.days`).
+
+**Pre-registered now, before any of that history exists:**
+- **Signal:** the mean tone of the last complete day, ranked against the previous 90 recorded days.
+- **Rule:** no LONG on a day whose tone is in the bottom 10% (news clearly worse than usual). No SHORT on a day in the top 10%.
+- **Run:** once, when 180 days are recorded (about June 2027), on the forward trades and the training window of that time, plain against filtered.
+- **Adoption:** as for macro. One shared entry rule only if at least 4 of the strategies positive at that time improve in both tiers and none loses more than 0.01R. Otherwise information only.
