@@ -449,7 +449,9 @@ test('Fomo perps (Hyperliquid): read by the public address through /info only; s
   const { box, snapshot, publicInfo } = await A.syncAccount({ provider, passphrase: 'a long board passphrase', getJson: async () => ({}) });
   assert.equal(snapshot.perps.positions.length, 1);
   assert.equal(snapshot.totalUsd, 150 + 512.5 + 20);
-  assert.deepEqual(Object.keys(publicInfo.perps).sort(), ['agents', 'checkedAt', 'linked', 'positions']);
+  assert.deepEqual(Object.keys(publicInfo.perps).sort(), ['agents', 'chain', 'checkedAt', 'linked', 'positions']);
+  assert.equal(publicInfo.perps.chain.status, 'partial', 'a non-USDC spot balance (PURR) is not priced: partial, not guessed');
+  assert.ok(snapshot.perps.chain.amounts, 'the identity terms stay sealed');
   assert.equal(publicInfo.perps.positions, 1);
   const open = JSON.stringify(publicInfo);
   assert.ok(!open.includes(address) && !open.includes('512') && !open.includes('ETH'), 'no address, amount or coin in public');
@@ -550,4 +552,38 @@ test('a failed account sync keeps the last verified file but records why (redact
   const { report } = require('../scripts/daily-report.js');
   const text = report({ exchange: null, polymarket: null, account: JSON.parse(fs.readFileSync(pub, 'utf8')), now: Date.parse('2026-12-02T05:48:00Z') });
   assert.match(text, /⚠ last sync failed: HTTP 401/);
+});
+
+test('chain verification: the money identity to the cent, Metyu fills by client id, only status and counts in public', () => {
+  const V = require('../metyu-verify.js');
+  const address = '0x' + 'cd'.repeat(20);
+  // 100 deposited, 10 moved perp->spot (cancels), a closed trade +6 with 0.5 fees, funding -0.3, open trade +1.2.
+  const ledger = [
+    { time: 1, delta: { type: 'deposit', usdc: '100' } },
+    { time: 2, delta: { type: 'accountClassTransfer', usdc: '10', toPerp: false } }
+  ];
+  const fills = [{ coin: 'ETH', side: 'A', sz: '0.05', px: '1700', fee: '0.25', closedPnl: '0', cloid: '0xaa' }, { coin: 'ETH', side: 'B', sz: '0.05', px: '1580', fee: '0.25', closedPnl: '6' }];
+  const funding = [{ time: 3, delta: { type: 'funding', usdc: '-0.3' } }];
+  const state = { marginSummary: { accountValue: '96.4' }, assetPositions: [{ position: { coin: 'BTC', szi: '0.001', unrealizedPnl: '1.2' } }] };
+  const spot = { balances: [{ coin: 'USDC', total: '10' }] };
+  const ok = V.verify({ address, state, spot, fills, funding, ledger });
+  assert.equal(ok.status, 'reconciled', JSON.stringify(ok.amounts));
+  assert.ok(Math.abs(ok.amounts.difference) < 1e-9);
+  assert.equal(ok.mode, 'observe', 'no Metyu order exists yet');
+  assert.deepEqual(ok.counts, { fills: 2, fromMetyu: 0, notFromMetyu: 2, deposits: 1, withdrawals: 0, funding: 1 });
+  // A missing dollar is a difference; a fill with Metyu's client id is counted as Metyu's.
+  const off = V.verify({ address, state: { ...state, marginSummary: { accountValue: '95.4' } }, spot, fills, funding, ledger, metyuOrders: ['0xaa'] });
+  assert.equal(off.status, 'difference');
+  assert.equal(off.mode, 'enforce');
+  assert.equal(off.counts.fromMetyu, 1);
+  // Something it cannot classify, or a cut-off history: partial, never a guess.
+  assert.equal(V.verify({ address, state, spot, fills, funding, ledger: [...ledger, { time: 4, delta: { type: 'vaultDeposit', usdc: '5' } }] }).status, 'partial');
+  assert.equal(V.verify({ address, state, spot, fills: Array.from({ length: V.FILLS_CAP }, () => fills[1]), funding, ledger }).status, 'partial');
+  // Public: no amount, no address.
+  const pub = V.publicSummary(ok, '2026-12-03T10:00:00Z');
+  assert.deepEqual(Object.keys(pub).sort(), ['checkedAt', 'fills', 'fromMetyu', 'mode', 'reasons', 'status', 'transfers']);
+  assert.ok(!JSON.stringify(pub).includes('96.4') && !JSON.stringify(pub).includes(address));
+  // Only the read-only info endpoint is ever named in the verifier.
+  const source = require('node:fs').readFileSync(require.resolve('../metyu-verify.js'), 'utf8');
+  assert.ok(!/\/exchange|sign|privateKey/i.test(source.replace(/never \/exchange, never a key/, '')), 'no order or signing path');
 });

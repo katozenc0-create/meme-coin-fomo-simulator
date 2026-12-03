@@ -21,6 +21,7 @@ Metyu is a 24/7 paper-trading ecosystem: a crypto exchange agent and a Polymarke
 | `exchange-autopilot.js` | Crypto agent: tick, exits on 1-minute bars, retrain, shadow orders, `statusOf` (what the board reads) |
 | `metyu-agent.js`, `autopilot.js` | Polymarket engine and agent (calibration model, `walkForward`, `loadResolvedMarkets`) |
 | `metyu-wallet.js`, `account-sync.js`, `metyu-vault.js` | Read-only Solana wallet, view-only exchange account, end-to-end encryption |
+| `metyu-verify.js` | Chain verifier (read-only): the linked Hyperliquid account's records vs Metyu's (identity to the cent, fills by client id); observe mode until step 9 |
 | `board.html`, `sw.js` | The Live Board and its service worker (cache name `metyu-shell-vN`) |
 | `metyu-fresh.js` | Board data freshness: reads `autopilot-data` files at the branch head commit (GitHub API, ≤ 1 check / 90 s), falls back to the branch URL |
 | `server.py` | Optional local server and read-only Polymarket proxy; its CSP header must equal the pages' CSP meta tags |

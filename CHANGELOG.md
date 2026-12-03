@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.23.0: chain verifier, read-only (real-money plan §7)
+
+- `metyu-verify.js` reads the linked Hyperliquid account's own records through the public `/info` endpoint only, never `/exchange` and never a key:
+  - the clearinghouse state, spot balances, fills, funding, and the deposit and withdrawal ledger.
+- It checks that account value = net deposits + realized P&L − fees + funding + unrealized P&L, to the cent, with perp and spot USDC together.
+- It counts the fills that came from Metyu, by client order id. There are none until step 9, so it runs in "observe" mode.
+- A history longer than Hyperliquid returns, or a ledger entry it cannot classify, makes the result "partial", never a guess.
+- The account sync runs it on every sync: amounts stay sealed, and the status and counts are public (`perps.chain`). The daily report shows them.
+
 ## 2.22.0: the strategy lab grows to 8 families
 
 - The weekly strategy lab (`metyu-lab.js`) now tests 8 families, 32 variants: MACD momentum, narrow-range breakout and Keltner trend are new.

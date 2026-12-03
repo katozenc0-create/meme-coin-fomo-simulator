@@ -35,7 +35,7 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
   const approvalsText = !security || security.approvals === null || security.approvals === undefined ? 'approvals not checked' : security.approvals ? `⚠ ${security.approvals} OPEN TOKEN APPROVAL(S)` : 'no open token approvals';
   lines.push(`**Real wallet/account:** ${!account ? 'not linked' : account.linked ? `${account.provider}, read-only, verified ${Math.round((now - Date.parse(account.verifiedAt)) / HOUR)} h ago, ${approvalsText}${account.lastError && Date.parse(account.lastErrorAt) > Date.parse(account.verifiedAt) ? ` · ⚠ last sync failed: ${account.lastError}` : ''}` : `refused (${account.reason || 'not view-only'})`}`);
   const perps = account && account.perps;
-  if (perps) lines.push(`**Fomo perps account:** ${perps.linked ? `linked, ${perps.positions} open position(s)${perps.agents ? `, ⚠ ${perps.agents} API agent(s) may trade for it` : ''}` : `NOT linked (${perps.error})`}`);
+  if (perps) lines.push(`**Fomo perps account:** ${perps.linked ? `linked, ${perps.positions} open position(s)${perps.agents ? `, ⚠ ${perps.agents} API agent(s) may trade for it` : ''}${perps.chain ? ` · chain check: ${perps.chain.status}${perps.chain.status === 'unavailable' ? '' : ` (${perps.chain.fills} fills, ${perps.chain.fromMetyu} from Metyu, ${perps.chain.transfers} transfers${perps.chain.reasons && perps.chain.reasons.length ? `; ${perps.chain.reasons.join('; ')}` : ''})`}` : ''}` : `NOT linked (${perps.error})`}`);
   lines.push('');
   if (exchange && exchange.account) {
     const a = exchange.account;

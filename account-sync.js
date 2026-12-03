@@ -132,6 +132,7 @@ function binanceProvider({ apiKey, apiSecret, baseUrl = 'https://api.binance.com
 
 // ---------- Solana: a public wallet address read over JSON-RPC (no key at all) ----------
 const Wallet = require('./metyu-wallet.js');
+const Verify = require('./metyu-verify.js');
 const SOLANA_MINTS = Wallet.MINTS;
 function solanaProvider({ address, rpcUrl, balancesUrl, priceUrl = Wallet.DEFAULT_PRICES, fetchImpl = fetch }) {
   const wallet = Wallet.normaliseAddress(address);
@@ -160,7 +161,13 @@ function hyperliquidProvider({ address, fetchImpl = fetch }) {
     name: 'hyperliquid',
     async permissions() { return { canView: true, canTrade: false, canWithdraw: false, canTransfer: false, raw: { type: 'public address', network: 'hyperliquid', canSign: false } }; },
     async balances() { return []; },
-    perps: () => hyperliquidAccount({ address, fetchImpl })
+    perps: () => hyperliquidAccount({ address, fetchImpl }),
+    // Chain verification (metyu-verify.js): the account's own records, read-only.
+    chain: () => Verify.chainCheck(async body => {
+      const response = await fetchImpl(HYPERLIQUID_INFO, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error(`Hyperliquid HTTP ${response.status}`);
+      return response.json();
+    }, address)
   };
 }
 
@@ -213,6 +220,7 @@ function providerFromEnv(env = process.env, { fetchImpl = fetch } = {}) {
       const perps = hyperliquidProvider({ address: checked.address, fetchImpl });
       if (!provider) return perps;
       provider.perps = perps.perps;
+      provider.chain = perps.chain;
     }
   }
   return provider;
@@ -243,6 +251,17 @@ async function syncAccount({ provider, passphrase, getJson, now = () => Date.now
     try {
       perps = await provider.perps();
       perpsPublic = { linked: true, positions: perps.positions.length, agents: perps.agents ? perps.agents.length : null, checkedAt: verifiedAt };
+      // The chain check never blocks the sync: a failure is reported as such.
+      if (typeof provider.chain === 'function') {
+        try {
+          const chain = await provider.chain();
+          perps.chain = chain;                                             // sealed: amounts included
+          perpsPublic.chain = Verify.publicSummary(chain, verifiedAt);     // public: status and counts only
+        } catch (error) {
+          perpsPublic.chain = { status: 'unavailable', checkedAt: verifiedAt };
+          console.warn(redact(`chain check: ${error.message}`));
+        }
+      }
     } catch (error) {
       // The kind of a bad secret (never its value) is published so the owner can fix it; anything else stays generic.
       perpsPublic = { linked: false, error: error.kind ? `address ${error.kind}` : 'perps account unavailable' };
