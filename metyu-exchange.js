@@ -121,10 +121,12 @@
     killDrawdown: .15,        // -15% from the peak: close everything and halt
     cooldownHours: 6,         // no re-entry on a coin for 6 h after a losing trade on it
     timeStopHours: 72,
-    // Profit lock (owner's request, 3 Dec 2026): once the best close is 0.75R in profit the stop goes to
-    // +0.25R, at 1R to +0.5R, so a trade that was well in profit never closes at zero. On the 2-year
-    // training window it changed the mean by -0.001R (neutral); the ATR trail still runs on top.
-    profitLock: Object.freeze([Object.freeze({ atR: 1, lockR: .5 }), Object.freeze({ atR: .75, lockR: .25 })]),
+    // Profit lock (owner's request, 3 Dec 2026; docs/LESSONS.md): once the best close is 0.5R in profit
+    // the stop goes to +0.1R, at 0.75R to +0.25R, at 1R to +0.5R, so a trade that was in profit never
+    // closes at zero. The 0.5R step came from replaying the 3 Dec incident (3 of 5 trades peaked at
+    // 0.62-0.73R on closes, below the first 0.75R step); on the 2-year training window the three steps
+    // changed the mean by +0.013R against the two-step lock. The ATR trail still runs on top.
+    profitLock: Object.freeze([Object.freeze({ atR: 1, lockR: .5 }), Object.freeze({ atR: .75, lockR: .25 }), Object.freeze({ atR: .5, lockR: .1 })]),
     minTrades: 30,            // the evidence gate's bar, the same as the Prediction Lab's
     minWeeks: 12,             // ...and at least 12 different weeks with trades: trades in one week move together
     familySize: 14,           // strategies x tiers tested at once (7 x 2): the gate's interval is corrected for them
@@ -805,7 +807,7 @@
    * enters at bar i+1's open; then replayPosition decides the exit on the bars after that. One
    * position at a time. Returns the trades with their R multiple (P&L / risk) after costs.
    */
-  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null } = {}) {
+  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null, profitLock = RULES.profitLock } = {}) {
     const strategy = STRATEGIES[strategyName];
     const context = marketContext(market, mood);
     const trades = [];
@@ -820,7 +822,7 @@
       if (!sized) { i += 1; continue; }
       const position = { ...sized, openedAt: next.t, atr: ind.atr[i] };
       // The entry bar itself can stop out or hit the target after the open.
-      const result = replayPosition(position, candles.slice(i + 1, to), { costs });
+      const result = replayPosition(position, candles.slice(i + 1, to), { costs, profitLock });
       if (!result.exit) break;                                          // still open at the end: not counted
       const outcome = settle(position, result.exit.price, result.exit.at, costs);
       trades.push({ symbol, strategy: strategyName, side: signal.side, openedAt: next.t, closedAt: result.exit.at, entry: position.entry, exit: outcome.exitFill, reason: result.exit.reason, r: outcome.r });
@@ -863,7 +865,7 @@
    * mean R on the first `split` of every coin's history (needs 10+ trades), then the evidence gate
    * judged ONLY on the trades in the remaining, unseen part.
    */
-  function train(candlesBySymbol, { split = .6, costs = COSTS, now = Date.now(), tests = RULES.familySize, market = null, costsBySymbol = null, mood = null } = {}) {
+  function train(candlesBySymbol, { split = .6, costs = COSTS, now = Date.now(), tests = RULES.familySize, market = null, costsBySymbol = null, mood = null, profitLock = RULES.profitLock } = {}) {
     // Each coin's own costs when they are known (measured order books), else the common ones.
     const costOf = symbol => (costsBySymbol && costsBySymbol[symbol]) || costs;
     // The market's direction from Bitcoin's hourly bars (given, or found among the coins).
@@ -884,11 +886,11 @@
       if (!series.length) continue;
       let chosen = null;
       for (const params of STRATEGIES[name].grid) {
-        const rs = series.flatMap(s => backtest(s.candles, name, params, { from: WARMUP, to: s.cut, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood })).map(trade => trade.r);
+        const rs = series.flatMap(s => backtest(s.candles, name, params, { from: WARMUP, to: s.cut, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood, profitLock })).map(trade => trade.r);
         const score = rs.length >= 10 ? mean(rs) : -Infinity;
         if (!chosen || score > chosen.score) chosen = { params, score, inSample: rs.length };
       }
-      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood }));
+      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood, profitLock }));
       const gate = evidenceOfTrades(outTrades, { tests });
       strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate };
     }

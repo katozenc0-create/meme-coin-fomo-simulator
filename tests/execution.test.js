@@ -57,8 +57,10 @@ test('execution: training judges each coin at its own costs, so a thin coin look
     return { t: i * X.HOUR, o, h: Math.max(o, p) * 1.004, l: Math.min(o, p) * .996, c: p, v: 100 + 50 * rng() };
   });
   const coins = { 'AAA-USD': bars, 'BBB-USD': bars.map(b => ({ ...b })) };
-  const plain = X.train(coins, { now: 0 });
-  const thin = X.train(coins, { now: 0, costsBySymbol: { 'BBB-USD': { ...X.COSTS, slippage: .005 } } });
+  // Without the profit lock: its levels sit at fixed R from the FILLED entry, so a different fill takes a
+  // different path (more costs can then end better on a few trades). The cost effect itself is what is tested here.
+  const plain = X.train(coins, { now: 0, profitLock: [] });
+  const thin = X.train(coins, { now: 0, profitLock: [], costsBySymbol: { 'BBB-USD': { ...X.COSTS, slippage: .005 } } });
   for (const name of Object.keys(plain.strategies)) {
     const a = plain.strategies[name].gate;
     const b = thin.strategies[name].gate;

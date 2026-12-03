@@ -341,3 +341,5 @@ On these three weeks, closing everything at +1R would have moved the mean from �
 - The filtered EMA cross is the best result so far: positive in both tiers, with an interval that still includes zero. It joins as a learning candidate, `emaCross4hMood`, and `familySize` goes to 14.
 - It was chosen after seeing this window, so only fresh forward trades can prove it.
 - The agent reads the index every 6 hours. If the read fails, the filter stays out of the way.
+
+**Follow-up (same day).** Replaying the incident showed the 0.75R/1R lock saved only PEPE (+0.51R) and ADA (+0.26R). INJ, SOL and UNI peaked at 0.73, 0.69 and 0.62R on closes. A third step at +0.5R → +0.1R was tested on the training window: +0.013R per strategy against the two-step lock. A +0.6R → +0.15R step gave +0.004R. The 0.5R step was adopted. See `docs/LESSONS.md`.

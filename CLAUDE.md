@@ -49,5 +49,8 @@ npm run test:e2e         # Playwright, iPhone and desktop (~42); slow, run it la
 ## Real-money plan
 The real-money target is **Hyperliquid** (`docs/LIVE-TRADING-ARCHITECTURE.md` Part A; chosen 26 Nov 2026 for its trade-only agent key and faster evidence). Polymarket (Part B) is parked: it has no trade-only key. Fomo is a read-only wallet and data view only. The one-page status, including the owner's decisions on record and what the decision day tests, is `docs/REAL-MONEY-READINESS.md`. See the document (design only; the owner chose no manual entry: stage 1 is supervised automation on a dedicated Hyperliquid account with a trade-only, expiring agent key on the owner's machine or a VPS; §3 lists the steps in order). Steps that only compute (tickets, the board panel, the approval record) may be built; the order adapter waits for 6/6 and the owner's separate approval.
 
+## Lessons
+Incidents we lived are in `docs/LESSONS.md`, each with a test that replays the real data (`tests/fixtures/`). Read it before changing exits or risk.
+
 ## Daily routine
 See `docs/STEWARD.md`.
