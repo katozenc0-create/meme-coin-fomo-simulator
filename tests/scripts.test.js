@@ -305,3 +305,15 @@ test('the metyu phone command: short Turkish verbs, root only, never prints a se
   assert.ok(!/secrets\.env|GH_TOKEN|PASSPHRASE/.test(text), 'it never reads or prints the settings');
   assert.match(fs.readFileSync(path.join(ROOT, 'deploy/install-vps.sh'), 'utf8'), /install -m 755 "\$DIR\/deploy\/metyu" \/usr\/local\/bin\/metyu/);
 });
+
+test('daily report: profit given back, from each closed trade\'s best close (peakR)', () => {
+  const { report } = require('../scripts/daily-report.js');
+  const now = Date.parse('2026-12-03T12:00:00Z');
+  const exchange = { generatedAt: new Date(now).toISOString(), lastTick: new Date(now).toISOString(), account: { equity: 10000, bankroll: 10000, peak: 10000 }, positions: [], history: [
+    { closedAt: new Date(now - 3600000).toISOString(), pnl: -25, r: -1, peakR: .8, book: 'learning' },
+    { closedAt: new Date(now - 3600000).toISOString(), pnl: 30, r: 1.2, peakR: 1.6, book: 'learning' },
+    { closedAt: new Date(now - 3600000).toISOString(), pnl: -25, r: -1, peakR: .1, book: 'learning' }
+  ], forward: { gated: { trades: 0, weeks: 0, meanR: 0 } }, model: null, live: null };
+  const text = report({ exchange, polymarket: null, account: null, now });
+  assert.match(text, /Profit given back: 1 of 2 trades that were 0\.5R\+ in profit \(on closes\) ended at or below zero; mean peak 1\.20R, mean exit 0\.10R/);
+});

@@ -222,6 +222,11 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
   };
   const equity = () => state.account.cash + Object.values(state.positions).reduce((sum, held) => sum + Math.max(0, markOf(held)), 0);
 
+  function peakROf(held) {
+    const unit = Math.abs(held.entry - held.initialStop);
+    if (!(unit > 0) || !Number.isFinite(held.best)) return null;
+    return Math.round(1000 * Math.max(0, (held.side === 'LONG' ? held.best - held.entry : held.entry - held.best) / unit)) / 1000;
+  }
   function close(id, price, reason, at = now()) {
     const held = state.positions[id];
     if (!held) return null;
@@ -238,6 +243,8 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       id, symbol: held.symbol, tier: held.tier || 'core', strategy: held.strategy, side: held.side, book: held.book, learning: held.book === 'learning',
       leverage: held.leverage, entry: held.entry, exit: result.exitFill, qty: held.qty, notional: held.notional, margin: held.margin,
       risk: held.risk, pnl: result.pnl, r: result.r, fees: result.fees, funding: result.funding, reason,
+      // The best close while open, in R: how much profit was there before the exit (giveback = peakR - r).
+      peakR: peakROf(held),
       openedAt: new Date(held.openedAt).toISOString(), closedAt: new Date(at).toISOString()
     };
     state.history.unshift(trade);

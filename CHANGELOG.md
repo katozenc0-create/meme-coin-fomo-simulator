@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.24.1: profit given back, measured
+
+- Every closed crypto trade records `peakR`: its best close while open, in R.
+- The daily report adds a line: how many trades that were 0.5R or more in profit ended at or below zero, with the mean peak and the mean exit.
+- Research (owner's observation, 3 Dec):
+  - On the last 142 live trades, 35% of those that reached +0.5R ended at or below zero.
+  - On the 2-year training window, capping targets at +1R in a range changed the mean by +0.007R, which is noise. A break-even stop at +0.5R changed it by −0.016R.
+  - The exits are unchanged. The problem is the edge of the entries. Details in `research/README.md`.
+
 ## 2.24.0: a market-regime filter for the 4h trend (learning candidate)
 
 - New strategy `trend4hCalm`: the 4h trend pullback, skipped while Bitcoin's 4-hour trend reads "range".
