@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.33.2: wallet law: the owner moves money between accounts by hand
+
+- The owner decided (3 Dec 2026) to make transfers between their own accounts by hand, without tickets. Both tickets from that evening were cancelled unused.
+- Metyu keeps the rest of the law: wallet security and read-only links, no key and no code that can move money (the preflight's `wallet-law` check), and the watchdog's withdrawal alert.
+- The ticket tool stays, and is used only if the owner asks for it again.
+
 ## 2.33.1: wallet law: Fomo transfer tickets use Perps → Deposit
 
 - On the first real ticket (3 Dec), Fomo refused a send from the wallet to the perps account: both are the same Fomo account.

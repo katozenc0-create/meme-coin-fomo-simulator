@@ -58,4 +58,4 @@ It is a **readiness test**, not a first order:
 - **Phone only:** no computer and no terminal. The host is Railway, managed from the browser (1 Dec).
 - **Approval record:** given on 27 Nov, valid until 27 Dec.
 - **Decision day:** moved to Monday 7 Dec, 20:13 Istanbul (3 Dec).
-- **Wallet law (3 Dec):** only the owner deposits and withdraws. Metyu guards the wallets, links the accounts read-only and prepares transfer tickets, only on the owner's command and approval; the owner signs (`docs/WALLET-LAW.md`).
+- **Wallet law (3 Dec):** only the owner deposits and withdraws. Metyu guards the wallets, links the accounts read-only and prepares transfer tickets, only on the owner's command and approval; the owner signs (`docs/WALLET-LAW.md`). The same evening the owner chose to move money between their own accounts by hand, without tickets.
