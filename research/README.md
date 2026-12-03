@@ -231,3 +231,27 @@ Each of these looked significant at first, and each was an artifact:
 The lesson: on prediction markets, apparent edges are easy to manufacture with subtle look-ahead. Metyu's gate, together with these checks, keeps it from trading on them.
 
 No result here guarantees future profit. Polymarket access is restricted in some countries.
+
+## Crypto: three new lab families (3 Dec 2026, rejected on the training window)
+
+The owner asked to widen strategy development before the 14 Dec decision, so three new families joined the lab (`metyu-lab.js`): MACD momentum, narrow-range (NR7) breakout and Keltner trend, each on 4h and 24h bars.
+
+**On the 2018–2024 episodes**, all three passed the pre-registered promotion rule on 4h bars:
+
+| Family (4h) | Trades | Mean R | Kinds positive |
+|---|---|---|---|
+| Keltner trend (k 1.5) | 298 | +0.40 | 4 of 4 |
+| narrow-range breakout (stop 2.5) | 426 | +0.17 | 3 |
+| MACD momentum (ADX 25) | 153 | +0.15 | 4 |
+
+The 24h variants had no trades, because daily bars need about 210 days of warm-up and the episodes are shorter.
+
+**On the training window** (the last ~2 years, out-of-sample part), the steward's gate check (docs/STEWARD.md) added all three to the engine in a scratch branch, set `familySize` to 16 and ran a forced retrain on the live state:
+
+| Strategy | Core trades | Core mean R | Satellite trades | Satellite mean R |
+|---|---|---|---|---|
+| Keltner trend 4h | 585 | −0.12 [−0.35, 0.16] | 535 | −0.09 [−0.29, 0.15] |
+| narrow-range breakout 4h | 871 | −0.11 [−0.29, 0.09] | 808 | −0.10 [−0.24, 0.05] |
+| MACD momentum 4h | 281 | −0.05 [−0.28, 0.23] | 368 | −0.01 [−0.16, 0.16] |
+
+**Verdict.** All three are negative in both tiers, so none was added; the engine is unchanged. They are recorded in `REJECTED`, and the weekly lab reports them as such, not as new candidates. This is the same lesson as the channel breakout on 26 Nov: the 2018–2024 episodes favour trend-following, and the last two years do not reward it after costs.
