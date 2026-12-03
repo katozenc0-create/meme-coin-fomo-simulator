@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.30.1: the Live Board always opens on two screens
+
+- The board now opens on exactly two screens, as the owner asked:
+  - the live overview: the two wallets, the market line, the six tiles and the open positions;
+  - the terminal.
+- The last 24 hours, the real-money path and all other panels are hidden.
+- **All panels** now lasts for one visit only and is never remembered. A device that had saved the full layout opens simple again.
+- Service worker cache `metyu-shell-v14`.
+
 ## 2.30.0: super agent, phase 4: macro (the dollar and gold), information only
 
 - **Sources.** FRED, Stooq and CoinGecko refuse automated readers from cloud addresses (FRED returns an empty reply), so the S&P 500, the VIX and oil have no source yet. Kraken's public daily bars work: EUR/USD (the dollar) and PAXG/USD (tokenised gold), 720 days each.

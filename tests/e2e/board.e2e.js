@@ -751,7 +751,7 @@ test('CSP: an injected inline script is refused by the browser (no XSS on the bo
   assert.deepEqual(page.errors.filter(e => !/Executing inline script violates the following Content Security Policy/.test(e)), []);
 });
 
-test('the simple board: the live overview and the terminal only; "All panels" shows the rest, remembered', async () => {
+test('the simple board: the live overview and the terminal only; "All panels" shows the rest for this visit', async () => {
   const X = require('../../metyu-exchange.js');
   const { freshState, statusOf } = require('../../exchange-autopilot.js');
   const state = freshState();
@@ -774,9 +774,7 @@ test('the simple board: the live overview and the terminal only; "All panels" sh
   assert.equal(await text(page, '#layoutBtn'), 'Simple view ▴');
   await page.reload();
   await page.waitForFunction(() => !document.querySelector('#overview').hidden);
-  assert.ok(await page.locator('#walletPanel').isVisible(), 'the choice is remembered');
-  await page.click('#layoutBtn');
-  assert.ok(await page.locator('#walletPanel').isHidden());
+  assert.ok(await page.locator('#walletPanel').isHidden(), 'never remembered: it opens simple again');
   assert.ok(await noHorizontalScroll(page));
   assert.deepEqual(page.errors, []);
 });
@@ -869,13 +867,19 @@ test('overview shows the market at a glance: BTC 4h direction, how long, and bre
   await page.goto(`${env.base}/board.html?exchange=${encodeURIComponent(published)}`);
   await page.waitForFunction(() => !document.querySelector('#ovMarket').hidden);
   assert.equal(await text(page, '#ovMarket'), 'Market: BTC 4h downtrend for 3 days · coins 29 down · 2 range · 0 up');
-  // The simple board is wallets, live figures and the terminal (the owner's choice): the market line
-  // and the other detail are one tap away.
-  assert.ok(await page.locator('#ovMarket').isHidden(), 'not on the simple board');
-  for (const id of ['#ovGates', '#ovLive', '#ovHealth', '#ovDigest']) assert.ok(await page.locator(id).isHidden(), `${id} is detail`);
-  for (const id of ['#ovReal', '#ovPerpsLine', '#ovEquity', '#ovToday', '#ovOpen', '#terminal']) assert.ok(await page.locator(id).isVisible(), `${id} stays on the simple board`);
+  // The simple board is exactly two screens (the owner's choice): the overview and the terminal.
+  for (const id of ['#ovReal', '#ovPerpsLine', '#ovMarket', '#ovEquity', '#ovToday', '#ovOpen', '#ovGates', '#ovLive', '#ovHealth', '#ovPositions', '#terminal']) assert.ok(await page.locator(id).isVisible(), `${id} is on the simple board`);
+  for (const id of ['#ovDigest', '#walletPanel', '#exchangePanel']) assert.ok(await page.locator(id).isHidden(), `${id} is hidden`);
   await page.click('#layoutBtn');
-  assert.ok(await page.locator('#ovMarket').isVisible(), 'all panels: the detail is back');
+  assert.ok(await page.locator('#ovDigest').isVisible(), 'all panels: the detail is back');
+  assert.ok(await page.locator('#walletPanel').isVisible());
+  // Never remembered: the next visit opens simple again (the old saved choice is cleared too).
+  await page.evaluate(() => { localStorage.removeItem('metyuBoard.layout.v2'); localStorage.setItem('metyuBoard.layout', 'full'); });
+  await page.reload();
+  await page.waitForFunction(() => !document.querySelector('#overview').hidden);
+  assert.equal(await page.evaluate(() => document.body.classList.contains('compact')), true, 'opens simple');
+  assert.equal(await page.evaluate(() => localStorage.getItem('metyuBoard.layout')), null, 'the old saved layout is gone');
+  assert.notEqual(await page.evaluate(() => localStorage.getItem('metyuBoard.layout.v2')), 'full', 'and "All panels" was not saved');
   assert.ok(await noHorizontalScroll(page));
   assert.deepEqual(page.errors, []);
 });
