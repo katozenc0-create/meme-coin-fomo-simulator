@@ -1006,6 +1006,28 @@ test('the agent fills the funding history a few requests per tick, keeps it in a
   await again.tick();
   assert.deepEqual(asked, []);
   assert.equal(statusOf(state).crowd.ready, 2, 'the board and the report see the count');
+  // The snapshot (published with the state): a fresh machine starts from it, not from two years ago.
+  const snapDir = fs.mkdtempSync(path.join(os.tmpdir(), 'metyu-snap-'));
+  const snapshot = path.join(snapDir, 'funding-snapshot.json');
+  const withSnap = { ...options, fundingFile: path.join(snapDir, 'funding.json'), fundingSnapshot: snapshot };
+  const first = createExchangeAutopilot({ getJson, now: () => clock, state: freshState(), options: withSnap });
+  await first.tick(); await first.tick();
+  assert.ok(fs.existsSync(snapshot), 'written once every coin is filled');
+  const encoded = JSON.parse(fs.readFileSync(snapshot, 'utf8'));
+  assert.deepEqual(X.decodeFundingSnapshot(encoded).coins.BTC.rows, JSON.parse(fs.readFileSync(path.join(snapDir, 'funding.json'), 'utf8')).coins.BTC.rows, 'lossless');
+  const written = fs.statSync(snapshot).mtimeMs;
+  clock += H;
+  await first.tick();
+  assert.equal(fs.statSync(snapshot).mtimeMs, written, 'at most every 6 hours, so the publish rarely resends it');
+  fs.rmSync(path.join(snapDir, 'funding.json'));                         // a Railway deploy: an empty disk
+  clock += 3 * H;
+  asked.length = 0;
+  const fresh = createExchangeAutopilot({ getJson, now: () => clock, state: freshState(), options: withSnap });
+  await fresh.tick();
+  assert.deepEqual(asked.sort(), ['BTC', 'kPEPE'], 'only the hours since the snapshot: one request per coin');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(snapDir, 'funding.json'), 'utf8')).coins.BTC.rows.length, 649);
+  assert.equal(X.decodeFundingSnapshot({ kind: 'funding-snapshot', version: 1, coins: { BTC: { cursor: 1, t: [1, 2], r: [3] } } }), null, 'a damaged snapshot is ignored');
+  assert.deepEqual(X.decodeFundingSnapshot(X.encodeFundingSnapshot({ coins: { ETH: { cursor: 9, rows: [[1733079600120, 0.0000434456], [1733083200096, -0.0000125]] } } }, 0)).coins.ETH.rows, [[1733079600120, 0.0000434456], [1733083200096, -0.0000125]]);
   // Off by default (tests and tools that do not ask for it make no funding requests).
   const quiet = createExchangeAutopilot({ getJson, now: () => clock, state: freshState(), options: { symbols: ['BTC-USD'], trainBars: 600 } });
   asked.length = 0;
@@ -1144,6 +1166,47 @@ test('news, information only: GDELT tone and headlines parsed as plain text, a d
   assert.equal(asked.length, 2, 'off by default: no GDELT request');
   assert.equal(statusOf(without, { now: at }).news, null);
   assert.equal(Object.keys(withNews.positions).length, Object.keys(without.positions).length, 'news never changes a trade');
+});
+
+test('news: a GDELT rate limit is not an alarm, and GDELT is asked less often until it answers', async () => {
+  const at = Date.UTC(2026, 11, 3, 12);
+  let clock = at;
+  let limited = true;
+  const asked = [];
+  const fake = fakeExchange((sym, t) => 100 + 2 * Math.sin(t / H / 4));
+  fake.now = () => clock;
+  const getJson = async url => {
+    if (url.startsWith('https://api.gdeltproject.org/')) {
+      asked.push(clock);
+      if (limited) throw new Error('HTTP 429 from api.gdeltproject.org');
+      const mode = new URL(url).searchParams.get('mode');
+      const stamp = new Date(clock - H).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+      return mode === 'timelinetone' ? { timeline: [{ data: [{ date: stamp, value: -1 }] }] } : { articles: [] };
+    }
+    return fake.getJson(url);
+  };
+  const state = freshState();
+  state.model = { ...UNDECIDED, trainedAt: at };
+  const pilot = createExchangeAutopilot({ getJson, now: () => clock, state, options: { symbols: ['AAA-USD'], learn: true, trainBars: 600, strategies: { test: ALWAYS_LONG }, news: true, newsGapMs: 0 } });
+  await pilot.tick();
+  assert.equal(state.log.filter(e => e.kind === 'ERROR' && /GDELT/.test(e.text)).length, 0, 'not an alarm');
+  assert.match(state.log.find(e => /GDELT/.test(e.text)).text, /unavailable: HTTP 429.*next try in 1 h/);
+  const n = statusOf(state, { now: clock }).news;
+  assert.deepEqual([n.unavailable, n.failures, n.tone24h], [true, 1, null]);
+  clock += H; await pilot.tick();                                   // 2nd failure
+  clock += H; await pilot.tick();                                   // waits: 2 h after the 2nd failure
+  assert.equal(asked.length, 2);
+  clock += H; await pilot.tick();
+  assert.equal(asked.length, 3, 'asked again after 2 h');
+  for (let i = 0; i < 30; i += 1) { clock += H; await pilot.tick(); }
+  const gaps = asked.slice(1).map((t, i) => (t - asked[i]) / H);
+  assert.ok(Math.max(...gaps) <= 12, `never more than 12 h apart (${gaps})`);
+  limited = false;
+  clock += 12 * H; await pilot.tick();
+  const ok = statusOf(state, { now: clock }).news;
+  assert.deepEqual([ok.unavailable, ok.failures, ok.tone24h], [false, 0, -1], 'back to hourly once it answers');
+  const { report } = require('../scripts/daily-report.js');
+  assert.match(report({ exchange: { ...statusOf(state, { now: clock }), news: n }, polymarket: null, now: clock }), /News \(GDELT, information only\): unavailable for 1 tries in a row \(HTTP 429/);
 });
 
 // ---------- lessons (docs/LESSONS.md): incidents replayed, so they cannot come back ----------

@@ -42,6 +42,10 @@ test('preflight: readiness from the published state, with the spot reality of th
   assert.equal(checks.account.ok, true);
   assert.match(checks.account.text, /solana, read-only, verified 2 h ago, no open token approvals/);
   assert.match(checks['costs-measured'].text, /1\/2 coins/);
+  // On a perps venue, a coin it does not list has no book to measure: it is not counted against the costs.
+  const listed = Object.fromEntries(P.readinessChecks({ exchange: { ...exchange, model: { symbols: ['BTC-USD', 'ETH-USD', 'QNT-USD'] }, execution: { venue: 'hyperliquid', venueName: 'Hyperliquid perps', unlisted: ['QNT-USD'], minSamples: 6, coins: { 'BTC-USD': { samples: 8 }, 'ETH-USD': { samples: 7 } } } }, account, now }).map(c => [c.id, c]));
+  assert.equal(listed['costs-measured'].ok, true);
+  assert.match(listed['costs-measured'].text, /2\/2 coins listed on Hyperliquid perps \(1 not listed there\)/);
   assert.equal(checks['spot-executable'].ok, false);
   assert.match(checks['spot-executable'].text, /3 of the last 4 trades were SHORT \(\+\$25\.00\); a spot account could have placed only the 1 LONG \(−\$4\.00\)/);
   // On a perps venue (shorts allowed) the question is whether the venue lists the coins.

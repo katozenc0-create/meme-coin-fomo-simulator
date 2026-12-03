@@ -737,6 +737,31 @@
     return [...days.entries()].sort((a, b) => a[0] - b[0]).map(([d, [sum, n]]) => [d, Math.round(sum / n * 1000) / 1000]);
   }
 
+  // ---------- the funding snapshot: the history in a compact, lossless form ----------
+  // Times as millisecond deltas, rates as integers of 1e-10 (Hyperliquid quotes at most 10 decimals):
+  // about half the size of the plain rows, and decoded back exactly.
+  const FUNDING_SCALE = 1e10;
+  function encodeFundingSnapshot(store, at) {
+    const coins = {};
+    for (const [coin, entry] of Object.entries((store && store.coins) || {})) {
+      let previous = 0;
+      coins[coin] = { cursor: entry.cursor, t: entry.rows.map(([t]) => { const d = t - previous; previous = t; return d; }), r: entry.rows.map(([, rate]) => Math.round(rate * FUNDING_SCALE)) };
+    }
+    return { kind: 'funding-snapshot', version: 1, at, coins };
+  }
+  function decodeFundingSnapshot(snapshot) {
+    if (!snapshot || snapshot.kind !== 'funding-snapshot' || snapshot.version !== 1 || !snapshot.coins || typeof snapshot.coins !== 'object') return null;
+    const coins = {};
+    for (const [coin, entry] of Object.entries(snapshot.coins)) {
+      if (!entry || !Array.isArray(entry.t) || !Array.isArray(entry.r) || entry.t.length !== entry.r.length || !finite(entry.cursor)) return null;
+      let t = 0;
+      const rows = entry.t.map((d, i) => { t += d; return [t, entry.r[i] / FUNDING_SCALE]; });
+      if (rows.some(([time, rate]) => !finite(time) || !finite(rate))) return null;
+      coins[coin] = { cursor: entry.cursor, rows };
+    }
+    return { coins };
+  }
+
   // ---------- the crowd: Hyperliquid's hourly funding (research/crowding.js) ----------
   /** Mean hourly funding over the 24 hours before t, from sorted [time, rate] rows; null with fewer than 12 hours. */
   function fundingMeanAt(rows, t) {
@@ -1162,7 +1187,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

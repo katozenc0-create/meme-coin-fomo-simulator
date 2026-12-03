@@ -23,7 +23,7 @@ const Lab = require('./metyu-lab.js');
 const HOUR = X.HOUR;
 const DEFAULTS = Object.freeze({
   bankroll: 10000, symbols: X.SYMBOLS, trainBars: 3000, retrainHours: 24, trainRetryMs: HOUR, stressDays: 0, stressRetryMs: 6 * HOUR, execProbes: 0, venue: 'coinbase',
-  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingCalls: 0, macro: false, news: false, newsGapMs: 6000, liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
+  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingSnapshot: null, fundingSnapshotMs: 6 * 3600000, fundingCalls: 0, macro: false, news: false, newsGapMs: 6000, liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
 });
 const MINUTE = 60000;
 const QUARTER = 15 * MINUTE;
@@ -299,7 +299,10 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
   const NEWS_QUERY = encodeURIComponent('(bitcoin OR crypto OR cryptocurrency) sourcelang:english');
   async function refreshNews() {
     if (!opts.news) return;
-    if (state.news && now() - (state.news.triedAt || 0) < HOUR) return;
+    // After a failure GDELT is asked less often (1 h, 2 h, 4 h ... at most 12 h): its rate limit
+    // answers 429 to busy shared cloud addresses, and asking every hour only keeps it busy.
+    const wait = HOUR * Math.min(12, 2 ** Math.max(0, ((state.news && state.news.failures) || 0) - 1));
+    if (state.news && now() - (state.news.triedAt || 0) < (state.news.failures ? wait : HOUR)) return;
     state.news = { ...(state.news || {}), triedAt: now() };
     try {
       const tone = X.parseGdeltTone(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${NEWS_QUERY}&mode=timelinetone&timespan=3d&format=json`));
@@ -310,13 +313,16 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       const days = new Map((state.news.days || []).map(([d, v]) => [d, v]));
       for (const [d, v] of X.dailyTone(tone)) if (d + X.DAY <= now()) days.set(d, v);
       state.news = {
-        triedAt: now(), fetchedAt: now(),
+        triedAt: now(), fetchedAt: now(), failures: 0,
         tone24h: recent.length ? Math.round(recent.reduce((sum, [, v]) => sum + v, 0) / recent.length * 100) / 100 : null,
         headlines: articles.slice(0, 5),
         days: [...days.entries()].sort((a, b) => a[0] - b[0]).slice(-400)
       };
     } catch (error) {
-      say('ERROR', `news (GDELT): ${error.message} (information only, nothing depends on it)`);
+      // Information only: not an alarm. The status and the daily report say it is unavailable.
+      state.news.failures = (state.news.failures || 0) + 1;
+      state.news.lastError = String(error.message || error).slice(0, 120);
+      say('INFO', `news (GDELT) unavailable: ${state.news.lastError} (information only; next try in ${Math.min(12, 2 ** (state.news.failures - 1))} h)`);
     }
   }
 
@@ -332,7 +338,29 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     if (opts.fundingFile) {
       try { const saved = JSON.parse(fs.readFileSync(opts.fundingFile, 'utf8')); if (saved && saved.coins && typeof saved.coins === 'object') fundingStore = saved; } catch (error) { /* first run: nothing yet */ }
     }
+    // A fresh machine (every Railway deploy starts with an empty disk): start from the published
+    // snapshot, so only the hours since it are fetched again instead of two years.
+    if (!Object.keys(fundingStore.coins).length && opts.fundingSnapshot) {
+      try {
+        const restored = X.decodeFundingSnapshot(JSON.parse(fs.readFileSync(opts.fundingSnapshot, 'utf8')));
+        if (restored) { fundingStore = restored; say('INFO', `funding history restored from the snapshot: ${Object.keys(restored.coins).length} coins`); }
+      } catch (error) { /* no snapshot yet */ }
+    }
     return fundingStore;
+  }
+  // The snapshot is published with the state (scripts/publish-state.sh), at most every 6 hours, once
+  // every coin is filled: it changes rarely, so the minute-by-minute publish does not resend it.
+  function saveFundingSnapshot(store) {
+    if (!opts.fundingSnapshot || !crowdReady()) return;
+    let age = Infinity;
+    try { age = now() - fs.statSync(opts.fundingSnapshot).mtimeMs; } catch (error) { /* none yet */ }
+    if (age < opts.fundingSnapshotMs) return;
+    try {
+      const temp = `${opts.fundingSnapshot}.${process.pid}.tmp`;
+      fs.writeFileSync(temp, JSON.stringify(X.encodeFundingSnapshot(store, now())));
+      fs.renameSync(temp, opts.fundingSnapshot);
+      fs.utimesSync(opts.fundingSnapshot, new Date(now()), new Date(now()));
+    } catch (error) { say('ERROR', `funding snapshot: ${error.message}`); }
   }
   const fundingRowsOf = symbol => {
     const coin = X.VENUES.hyperliquid.coins[symbol];
@@ -377,6 +405,7 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
         fs.renameSync(temp, opts.fundingFile);
       } catch (error) { say('ERROR', `funding history file: ${error.message}`); }
     }
+    saveFundingSnapshot(store);
   }
 
   async function retrainIfDue() {
@@ -788,7 +817,11 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     // Macro, information only: the dollar's and gold's change over 20 complete days (percent).
     macro: state.macro && state.macro.fetchedAt ? { dollar20d: state.macro.dollar20d, gold20d: state.macro.gold20d, eurusd: state.macro.eurusd, gold: state.macro.gold, day: state.macro.day, fetchedAt: new Date(state.macro.fetchedAt).toISOString() } : null,
     // News, information only: GDELT's average tone about crypto over 24 h, the latest headlines, and how many days are recorded.
-    news: state.news && state.news.fetchedAt ? { tone24h: state.news.tone24h, headlines: (state.news.headlines || []).slice(0, 3), days: (state.news.days || []).length, fetchedAt: new Date(state.news.fetchedAt).toISOString() } : null,
+    news: state.news && (state.news.fetchedAt || state.news.failures) ? {
+      tone24h: state.news.fetchedAt ? state.news.tone24h : null, headlines: (state.news.headlines || []).slice(0, 3), days: (state.news.days || []).length,
+      fetchedAt: state.news.fetchedAt ? new Date(state.news.fetchedAt).toISOString() : null,
+      unavailable: !!state.news.failures, failures: state.news.failures || 0, lastError: state.news.failures ? state.news.lastError || null : null
+    } : null,
     // The economic calendar: the next FOMC statement, whether entries are paused now, and how far the calendar goes.
     events: (() => {
       const next = X.nextEvent(now);
@@ -876,7 +909,7 @@ async function main() {
   const state = loadState(args.state, { bankroll: args.bankroll });
   const getJson = makeGetJson();
   const pause = args.pause || /^(1|true|yes|on)$/i.test(process.env.METYU_PAUSE || '');
-  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), macro: true, news: true, ...(args.symbols ? { symbols: args.symbols } : {}) } });
+  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingSnapshot: path.join(path.dirname(path.resolve(args.state)), 'funding-snapshot.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), macro: true, news: true, ...(args.symbols ? { symbols: args.symbols } : {}) } });
   console.log(`Metyu exchange autopilot · virtual money only · ${Object.keys(state.positions).length} open · learning book ${args.learn ? 'on' : 'off'} · state ${args.state}`);
   for (;;) {
     try {

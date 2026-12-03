@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.33.3: the crowding filter survives a deploy, the preflight counts costs on the venue's coins, and GDELT backs off
+
+- **GDELT** answered 429 every hour from Railway's shared address, and each answer was logged as an alarm. A news failure is now information only, not an alarm. After a failure GDELT is asked less often (1, 2, 4 … at most 12 h) until it answers. `status.news` and the daily report say "unavailable".
+
+- The preflight's "costs measured" item counted QNT, which Hyperliquid does not list and so has no order book to measure. It read 30/31 for good. It now counts the venue's listed coins (30/30). The unlisted coin is still reported under "venue executable".
+
+- **The problem.** Railway starts every deploy with an empty disk, so the 2-year funding history (`funding.json`) was fetched again from scratch, which takes about 2 hours. The crowding filter read 0/30 coins after each push to `main`.
+- **The fix.** Once every coin is filled, the agent writes `funding-snapshot.json`, at most every 6 hours. It is the same history in a lossless compact form: millisecond time deltas and rates in integer 1e-10 units, about 8 MB, about 1.7 MB compressed. `publish-state.sh` saves it to `autopilot-data` and `restore-state.sh` brings it back. A fresh machine starts from it and fetches only the hours since it, one request per coin.
+
 ## 2.33.2: wallet law: the owner moves money between accounts by hand
 
 - The owner decided (3 Dec 2026) to make transfers between their own accounts by hand, without tickets. Both tickets from that evening were cancelled unused.
