@@ -183,7 +183,7 @@ test('replayPosition moves the stop to break-even, then trails it; liquidation c
   assert.equal(X.replayPosition(risky, [bar(0, 100, 100, 97, 97.5)], { costs, profitLock: [] }).exit.reason, 'liquidated');
 });
 
-test('profit lock: a trade 0.75R in profit cannot close below +0.25R, at 1R not below +0.5R', () => {
+test('profit lock: 0.5R in profit cannot close below +0.1R, 0.75R not below +0.25R, 1R not below +0.5R', () => {
   const costs = { ...X.COSTS, slippage: 0 };
   // Risk 2 (entry 100, stop 98), a wide ATR so the ATR trail stays out of the way.
   const position = openLong({ target: 200, atr: 10 });
@@ -194,8 +194,9 @@ test('profit lock: a trade 0.75R in profit cannot close below +0.25R, at 1R not 
   close(at11.stop, 101, 1e-9);                                      // best close +1.1R: stop at +0.5R
   const back = X.replayPosition(position, [bar(0, 100, 102.3, 99.9, 102.2), bar(H, 102.2, 102.2, 99, 99.5)], { costs });
   assert.deepEqual(back.exit, { price: 101, at: H, reason: 'trailing stop' }, 'the reversal is stopped at +0.5R, not at zero');
-  assert.equal(X.replayPosition(position, [bar(0, 100, 101.4, 99.9, 101.3)], { costs }).stop, 98, 'below 0.75R nothing is locked');
-  assert.deepEqual(X.RULES.profitLock.map(l => [l.atR, l.lockR]), [[1, .5], [.75, .25]]);
+  close(X.replayPosition(position, [bar(0, 100, 101.4, 99.9, 101.3)], { costs }).stop, 100.2, 1e-9);   // best close +0.65R: stop at +0.1R
+  assert.equal(X.replayPosition(position, [bar(0, 100, 100.9, 99.9, 100.8)], { costs }).stop, 98, 'below 0.5R nothing is locked');
+  assert.deepEqual(X.RULES.profitLock.map(l => [l.atR, l.lockR]), [[1, .5], [.75, .25], [.5, .1]]);
 });
 
 // ---------- backtest, evidence, training ----------
@@ -214,7 +215,7 @@ test('backtest walks the same rules over history and train judges the gate only 
   assert.equal(model.strategies.trend.timeframe, 1);
   for (const s of Object.values(model.strategies)) {
     assert.ok(Object.values(X.STRATEGIES).flatMap(strategy => strategy.grid).includes(s.params));
-    assert.equal(s.gate.open, s.gate.trades >= 30 && s.gate.ci[0] > 0);
+    if (s.gate.open) assert.ok(s.gate.trades >= 30 && s.gate.ci[0] > 0, 'an open gate needs 30+ trades and an interval above zero (and enough weeks)');
   }
   const ev = X.evidence(Array(40).fill(.3).map((r, i) => r + (i % 2 ? .1 : -.1)));
   assert.equal(ev.open, true);
@@ -926,4 +927,24 @@ test('market mood: Fear & Greed parsed, read without look-ahead, and the 4h cros
   assert.equal(S.signal(candles, ind, i, S.grid[0], at(s.side === 'SHORT' ? 10 : 90)), null, 'with the crowd at an extreme: no signal');
   assert.deepEqual(S.signal(candles, ind, i, S.grid[0], at(s.side === 'SHORT' ? 90 : 10)), s, 'against the crowd at an extreme: allowed');
   assert.equal(X.RULES.familySize, Object.keys(X.STRATEGIES).length * 2);
+});
+
+// ---------- lessons (docs/LESSONS.md): incidents replayed, so they cannot come back ----------
+test('lesson 3 Dec 2026: the five shorts that were in profit at 12:00 UTC no longer close at zero', () => {
+  const incident = require('./fixtures/incident-2026-12-03.json');
+  assert.equal(incident.trades.length, 5);
+  for (const t of incident.trades) {
+    const bars = t.bars.map(([at, o, h, l, c]) => ({ t: at, o, h, l, c }));
+    const dir = t.side === 'LONG' ? 1 : -1;
+    const unit = Math.abs(t.entry - t.initialStop);
+    const position = { ...X.sizePosition({ side: t.side, price: t.entry, stop: t.initialStop, target: t.side === 'SHORT' ? t.entry * .5 : t.entry * 2, riskAmount: 100, maxMargin: 1e9, maxLeverage: 1 }), openedAt: t.openedAt, atr: NaN };
+    const bestClose = Math.max(...bars.map(b => dir * (b.c - t.entry) / unit));
+    assert.ok(bestClose >= .5 && t.closedR <= .21, `${t.symbol}: in profit (best close ${bestClose.toFixed(2)}R), then closed at ${t.closedR}R`);
+    const replay = X.replayPosition(position, bars, { timeStopHours: 1e9 });
+    assert.ok(replay.exit, `${t.symbol}: the reversal now stops it`);
+    const exitR = dir * (replay.exit.price - t.entry) / unit;
+    const expected = X.RULES.profitLock.find(level => bestClose >= level.atR).lockR;
+    assert.ok(exitR >= expected - 1e-9, `${t.symbol}: exit ${exitR.toFixed(2)}R keeps at least +${expected}R (it was ${t.closedR}R)`);
+    assert.ok(exitR > t.closedR, `${t.symbol}: better than what happened`);
+  }
 });

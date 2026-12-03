@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.26.1: lesson of 3 Dec: the profit lock gets a 0.5R step, and the incident becomes a test
+
+- Replaying the real 3 Dec incident showed that the 0.75R/1R lock saved only 2 of the 5 trades. The other three peaked at 0.62–0.73R on closes.
+- The lock now has a first step: at 0.5R the stop goes to +0.1R. On the 2-year training window this changed the mean by +0.013R per strategy against the two-step lock.
+- `docs/LESSONS.md` is new. Each incident gets its numbers, its root cause, its fix and a test.
+- `tests/fixtures/incident-2026-12-03.json` holds the five trades' real 5-minute bars. A test replays them and fails if a later change lets them close at zero again.
+- `backtest` and `train` accept `profitLock`, so tests can isolate other effects.
+
 ## 2.26.0: market mood (Fear & Greed), and a mood-filtered strategy
 
 - The crypto agent now reads the crypto Fear & Greed index: public, read-only, refreshed every 6 h, with a full history since 2018 for training. A day's value is used only after the day has ended.
