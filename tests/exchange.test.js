@@ -194,7 +194,7 @@ test('backtest walks the same rules over history and train judges the gate only 
   }
   const model = X.train(series, { now: 5 });
   assert.equal(model.trainedAt, 5);
-  assert.deepEqual(Object.keys(model.strategies), ['trend', 'breakout', 'reversion', 'trend4h', 'emaCross4h']);
+  assert.deepEqual(Object.keys(model.strategies), ['trend', 'breakout', 'reversion', 'trend4h', 'emaCross4h', 'trend4hCalm']);
   assert.equal(model.strategies.trend4h.timeframe, 4, 'the 4-hour trend is trained on 4-hour bars');
   assert.equal(model.strategies.trend.timeframe, 1);
   for (const s of Object.values(model.strategies)) {
@@ -858,4 +858,25 @@ test('EMA 20/50 cross (4h): a cross in the direction of EMA200, on 4-hour bars, 
   }
   assert.equal(X.RULES.familySize, Object.keys(X.STRATEGIES).length * 2);
   assert.ok(!('channel4h' in X.STRATEGIES), 'the channel breakout lost on the training window and was dropped');
+});
+
+test('trend4hCalm: the 4h trend pullback, skipped while Bitcoin trades in a range', () => {
+  const S = X.STRATEGIES.trend4hCalm;
+  assert.equal(S.timeframe, 4);
+  assert.equal(X.timeframeOf('trend4hCalm'), 4);
+  assert.deepEqual(S.grid, X.STRATEGIES.trend4h.grid);
+  // Same answer as trend4h when the market trends, none while it is in a range.
+  // A rising random walk (seed 1) on which the plain 4h trend pullback signals.
+  const rng = X.createRng(1);
+  let p = 100;
+  const candles = Array.from({ length: 400 }, (_, i) => { p *= 1 + 0.004 + (rng() - 0.5) * 0.04; return { t: i * 4 * X.HOUR, o: p, h: p * 1.01, l: p * 0.99, c: p, v: 100 + rng() * 50 }; });
+  const ind = X.computeIndicators(candles);
+  let found = -1;
+  for (let i = X.WARMUP; i < candles.length && found < 0; i += 1) if (X.STRATEGIES.trend4h.signal(candles, ind, i, S.grid[0])) found = i;
+  assert.ok(found >= 0, 'the fixture produces a signal');
+  const plain = X.STRATEGIES.trend4h.signal(candles, ind, found, S.grid[0]);
+  assert.deepEqual(S.signal(candles, ind, found, S.grid[0], { market: () => 'up' }), plain, 'a trending market: the same signal');
+  assert.deepEqual(S.signal(candles, ind, found, S.grid[0]), plain, 'no market reading: the same signal');
+  assert.equal(S.signal(candles, ind, found, S.grid[0], { market: () => 'range' }), null, 'Bitcoin in a range: no signal');
+  assert.equal(X.RULES.familySize, Object.keys(X.STRATEGIES).length * 2);
 });

@@ -123,7 +123,7 @@
     timeStopHours: 72,
     minTrades: 30,            // the evidence gate's bar, the same as the Prediction Lab's
     minWeeks: 12,             // ...and at least 12 different weeks with trades: trades in one week move together
-    familySize: 10,           // strategies x tiers tested at once (5 x 2): the gate's interval is corrected for them
+    familySize: 12,           // strategies x tiers tested at once (6 x 2): the gate's interval is corrected for them
     liveReviewTrades: 20,     // live watchdog: the last 20 closed trades of a strategy (both books, in R)...
     liveDemoteR: -.25         // ...averaging below -0.25R demote it to the learning book until they recover
   });
@@ -563,8 +563,21 @@
       return null;
     }
   };
-  const TIMEFRAMES = Object.freeze({ trend: 1, breakout: 1, reversion: 1, trend4h: 4, emaCross4h: 4 });
-  const STRATEGIES = Object.freeze({ ...BASE_STRATEGIES, trend4h: { label: 'Trend pullback (4h)', timeframe: 4, grid: BASE_STRATEGIES.trend.grid, signal: BASE_STRATEGIES.trend.signal }, emaCross4h });
+  // Market-regime filter (3 Dec 2026, research/README.md): the 4h trend pullback, skipped while
+  // Bitcoin's 4-hour trend reads "range" (known at the bar's close). On the training window it was
+  // the only regime-filtered variant not negative in both tiers (core -0.02R, satellite +0.05R; the
+  // unfiltered trend4h: -0.06R / -0.04R). Chosen after seeing that window, so it is a learning
+  // candidate only: the learning book collects fresh, forward evidence; its own gate decides.
+  const trend4h = { label: 'Trend pullback (4h)', timeframe: 4, grid: BASE_STRATEGIES.trend.grid, signal: BASE_STRATEGIES.trend.signal };
+  const trend4hCalm = {
+    label: 'Trend pullback (4h), skips BTC ranges', timeframe: 4, grid: BASE_STRATEGIES.trend.grid,
+    signal(candles, ind, i, params, context) {
+      if (context && typeof context.market === 'function' && context.market(candles[i].t + 4 * HOUR) === 'range') return null;
+      return BASE_STRATEGIES.trend.signal(candles, ind, i, params, context);
+    }
+  };
+  const TIMEFRAMES = Object.freeze({ trend: 1, breakout: 1, reversion: 1, trend4h: 4, emaCross4h: 4, trend4hCalm: 4 });
+  const STRATEGIES = Object.freeze({ ...BASE_STRATEGIES, trend4h, emaCross4h, trend4hCalm });
 
   /**
    * The market's direction: Bitcoin's trend (readChart) on 4-hour bars, each known at its bar's

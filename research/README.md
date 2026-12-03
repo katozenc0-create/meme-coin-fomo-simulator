@@ -255,3 +255,22 @@ The 24h variants had no trades, because daily bars need about 210 days of warm-u
 | MACD momentum 4h | 281 | −0.05 [−0.28, 0.23] | 368 | −0.01 [−0.16, 0.16] |
 
 **Verdict.** All three are negative in both tiers, so none was added; the engine is unchanged. They are recorded in `REJECTED`, and the weekly lab reports them as such, not as new candidates. This is the same lesson as the channel breakout on 26 Nov: the 2018–2024 episodes favour trend-following, and the last two years do not reward it after costs.
+
+## Crypto: "skip trend trades while Bitcoin is in a range" (3 Dec 2026, one learning candidate)
+
+**Why.** The history test shows trend-following losing in flat markets, and the market had been in a range for days. The hypothesis was written down before the run: skip any signal while Bitcoin's 4-hour trend reads "range", known at the bar's close.
+
+**How.** The filtered trend (1h), breakout (1h) and trend4h were added in a scratch branch with `familySize` 16. Then a forced retrain on the live state gave each the gate's out-of-sample result on the training window, next to the unfiltered originals from the same run:
+
+| Strategy | Core: plain → filtered | Satellite: plain → filtered |
+|---|---|---|
+| trend (1h) | −0.09R → −0.05R (822 trades) | −0.07R → −0.05R |
+| breakout (1h) | −0.11R → −0.15R | −0.11R → −0.14R (interval below 0) |
+| trend4h | −0.06R → **−0.02R** (298) | −0.04R → **+0.05R** (245) |
+
+**Verdict.**
+- The filter helps the pullback strategies by about +0.04R.
+- It hurts the breakout, which needs fresh moves out of ranges.
+- No filtered variant passes the gate.
+
+The filtered 4h trend is the only one not negative in both tiers. Following the steward's rule, it joins as a **learning candidate**, `trend4hCalm`, and `familySize` goes from 10 to 12. It was chosen after seeing this window, so only fresh forward trades can prove it, and its own gate decides. The 1h trend and the breakout keep their unfiltered form.
