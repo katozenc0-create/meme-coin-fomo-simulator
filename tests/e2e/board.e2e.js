@@ -869,7 +869,13 @@ test('overview shows the market at a glance: BTC 4h direction, how long, and bre
   await page.goto(`${env.base}/board.html?exchange=${encodeURIComponent(published)}`);
   await page.waitForFunction(() => !document.querySelector('#ovMarket').hidden);
   assert.equal(await text(page, '#ovMarket'), 'Market: BTC 4h downtrend for 3 days · coins 29 down · 2 range · 0 up');
-  assert.ok(await page.locator('#ovMarket').isVisible(), 'on the simple board too');
+  // The simple board is wallets, live figures and the terminal (the owner's choice): the market line
+  // and the other detail are one tap away.
+  assert.ok(await page.locator('#ovMarket').isHidden(), 'not on the simple board');
+  for (const id of ['#ovGates', '#ovLive', '#ovHealth', '#ovDigest']) assert.ok(await page.locator(id).isHidden(), `${id} is detail`);
+  for (const id of ['#ovReal', '#ovPerpsLine', '#ovEquity', '#ovToday', '#ovOpen', '#terminal']) assert.ok(await page.locator(id).isVisible(), `${id} stays on the simple board`);
+  await page.click('#layoutBtn');
+  assert.ok(await page.locator('#ovMarket').isVisible(), 'all panels: the detail is back');
   assert.ok(await noHorizontalScroll(page));
   assert.deepEqual(page.errors, []);
 });
@@ -1056,7 +1062,7 @@ test('overview: the path to real money and the orders that would be sent (never 
   const state = freshState();
   state.createdAt = new Date(Date.now() - X.DAY).toISOString();
   state.lastTick = new Date().toISOString();
-  const page = await env.page({ width: 390, height: 844 }, { view: 'terminal', layout: 'compact' });
+  const page = await env.page({ width: 390, height: 844 }, { view: 'terminal', layout: 'full' });
   const published = 'https://raw.githubusercontent.com/someone/metyu/autopilot-data/exchange-status.json';
   let status = statusOf(state);
   await page.route(published, route => route.fulfill({ json: status }));
