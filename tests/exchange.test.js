@@ -210,7 +210,7 @@ test('backtest walks the same rules over history and train judges the gate only 
   }
   const model = X.train(series, { now: 5 });
   assert.equal(model.trainedAt, 5);
-  assert.deepEqual(Object.keys(model.strategies), ['trend', 'breakout', 'reversion', 'trend4h', 'emaCross4h', 'trend4hCalm', 'emaCross4hMood']);
+  assert.deepEqual(Object.keys(model.strategies), ['trend', 'breakout', 'reversion', 'trend4h', 'emaCross4h', 'trend4hCalm', 'emaCross4hMood', 'emaCross4hCrowd', 'trend4hCalmCrowd']);
   assert.equal(model.strategies.trend4h.timeframe, 4, 'the 4-hour trend is trained on 4-hour bars');
   assert.equal(model.strategies.trend.timeframe, 1);
   for (const s of Object.values(model.strategies)) {
@@ -424,7 +424,7 @@ test('forward evidence, public status with charts, persistence and CLI options',
   assert.equal(loadState(path.join(dir, 'missing.json'), { bankroll: 500 }).account.bankroll, 500);
 
   assert.deepEqual(parseArgs(['--once', '--learn', '--state', 'x.json', '--symbols', 'btc-usd,ETH-USD', '--train-bars', '99999']),
-    { state: 'x.json', 'status-out': null, interval: 900, bankroll: undefined, once: true, learn: true, 'train-bars': 20000, retrain: 24, 'stress-days': 0, 'exec-probes': 0, venue: 'coinbase', symbols: ['BTC-USD', 'ETH-USD'], 'account-public': null, pause: false });
+    { state: 'x.json', 'status-out': null, interval: 900, bankroll: undefined, once: true, learn: true, 'train-bars': 20000, retrain: 24, 'stress-days': 0, 'exec-probes': 0, venue: 'coinbase', symbols: ['BTC-USD', 'ETH-USD'], 'account-public': null, pause: false, 'funding-calls': 10 });
   assert.throws(() => parseArgs(['--symbols', 'BTCUSDT']), /look like BTC-USD/);
   assert.throws(() => parseArgs(['--wallet', 'x']), /unknown option/);
 });
@@ -927,6 +927,90 @@ test('market mood: Fear & Greed parsed, read without look-ahead, and the 4h cros
   assert.equal(S.signal(candles, ind, i, S.grid[0], at(s.side === 'SHORT' ? 10 : 90)), null, 'with the crowd at an extreme: no signal');
   assert.deepEqual(S.signal(candles, ind, i, S.grid[0], at(s.side === 'SHORT' ? 90 : 10)), s, 'against the crowd at an extreme: allowed');
   assert.equal(X.RULES.familySize, Object.keys(X.STRATEGIES).length * 2);
+});
+
+test('the crowd: Hyperliquid funding read without look-ahead, and the filtered strategies never join a crowded side', () => {
+  const rows = X.parseFundingHistory([{ time: 3 * H, fundingRate: '0.00002' }, { time: 1 * H, fundingRate: '0.00001' }, { time: 'x', fundingRate: '1' }]);
+  assert.deepEqual(rows, [[H, .00001], [3 * H, .00002]], 'sorted, bad rows dropped');
+  assert.throws(() => X.parseFundingHistory({}), /unexpected fundingHistory answer/);
+  const hourly = (rate, from = 0, n = 48) => Array.from({ length: n }, (_, k) => [from + k * H, rate]);
+  assert.equal(X.fundingMeanAt(hourly(.00002), 10 * H), null, 'fewer than 12 hours: unknown');
+  close(X.fundingMeanAt(hourly(.00002), 30 * H), .00002);
+  const mixed = [...hourly(0, 0, 24), ...hourly(.0001, 24 * H, 24)];
+  close(X.fundingMeanAt(mixed, 24 * H), 0, 1e-12);                    // the hour AT t is not used yet
+  close(X.fundingMeanAt(mixed, 36 * H), .00005);
+  assert.equal(X.RULES.familySize, Object.keys(X.STRATEGIES).length * 2);
+  // The filter on a known EMA-cross signal (found by search, as in the mood test).
+  let found = null;
+  for (let seed = 1; seed < 400 && !found; seed += 1) {
+    const r = X.createRng(seed);
+    let p = 100;
+    const drift = seed % 2 ? 0.004 : -0.004;
+    const candles = Array.from({ length: 420 }, (_, i) => { p *= 1 + (i > 300 ? -drift : drift) + (r() - 0.5) * 0.03; return { t: i * 4 * H, o: p, h: p * 1.01, l: p * 0.99, c: p, v: 100 }; });
+    const ind = X.computeIndicators(candles);
+    for (let i = X.WARMUP; i < candles.length && !found; i += 1) { const s = X.STRATEGIES.emaCross4h.signal(candles, ind, i, X.STRATEGIES.emaCross4h.grid[0]); if (s) found = { candles, ind, i, s }; }
+  }
+  assert.ok(found, 'the fixture produces an EMA cross');
+  const { candles, ind, i, s } = found;
+  const S = X.STRATEGIES.emaCross4hCrowd;
+  assert.equal(X.timeframeOf('emaCross4hCrowd'), 4);
+  assert.equal(X.timeframeOf('trend4hCalmCrowd'), 4);
+  const decision = candles[i].t + 4 * H;
+  const context = rate => X.marketContext(null, null, rate === null ? null : hourly(rate, decision - 24 * H, 24));
+  const crowdedRate = s.side === 'LONG' ? .00005 : -.00001;
+  const otherRate = s.side === 'LONG' ? -.00001 : .00005;
+  assert.deepEqual(S.signal(candles, ind, i, S.grid[0], context(.0000125)), s, 'baseline funding: the same signal');
+  assert.deepEqual(S.signal(candles, ind, i, S.grid[0], context(null)), s, 'no funding data: the filter stays out of the way');
+  assert.equal(S.signal(candles, ind, i, S.grid[0], context(crowdedRate)), null, 'its own side crowded: no signal');
+  assert.deepEqual(S.signal(candles, ind, i, S.grid[0], context(otherRate)), s, 'the other side crowded: allowed');
+  // Funding from after the decision is never used.
+  const late = X.marketContext(null, null, hourly(crowdedRate, decision, 24));
+  assert.deepEqual(S.signal(candles, ind, i, S.grid[0], late), s, 'no look-ahead');
+});
+
+test('the agent fills the funding history a few requests per tick, keeps it in a local file, and counts the coins ready', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'metyu-funding-'));
+  const file = path.join(dir, 'funding.json');
+  let clock = Date.UTC(2026, 11, 4);
+  const asked = [];
+  const getJson = async (url, body) => {
+    if (body && body.type === 'fundingHistory') {
+      asked.push(body.coin);
+      const out = [];
+      for (let t = Math.ceil(body.startTime / H) * H; t <= body.endTime && out.length < 500; t += H) out.push({ coin: body.coin, time: t, fundingRate: '0.0000125', premium: '0' });
+      return out;
+    }
+    throw new Error('offline in this test');
+  };
+  const state = freshState();
+  const options = { symbols: ['BTC-USD', 'PEPE-USD'], trainBars: 600, fundingCalls: 2, fundingFile: file };
+  const pilot = createExchangeAutopilot({ getJson, now: () => clock, state, options });
+  await pilot.tick();
+  assert.deepEqual(asked.sort(), ['BTC', 'kPEPE'], 'one page per coin this tick (the venue coin names)');
+  assert.deepEqual(state.crowd, { coins: 2, ready: 0, at: new Date(clock).toISOString() }, '648 hours need two pages each');
+  await pilot.tick();
+  assert.equal(state.crowd.ready, 2);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.coins.BTC.rows.length, 649, 'the training window plus two days, hourly');
+  assert.ok(!fs.readFileSync(path.join(dir, 'funding.json'), 'utf8').includes('premium'), 'only [time, rate] is kept');
+  asked.length = 0;
+  await pilot.tick();
+  assert.deepEqual(asked, [], 'filled and fresh: nothing to ask');
+  clock += 2 * H;
+  await pilot.tick();
+  assert.deepEqual(asked.sort(), ['BTC', 'kPEPE'], 'one request per coin per hour after that');
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).coins.BTC.rows.length, 649, 'old hours drop out of the window');
+  // A new process reads the file: nothing is fetched twice.
+  const again = createExchangeAutopilot({ getJson, now: () => clock, state: freshState(), options });
+  asked.length = 0;
+  await again.tick();
+  assert.deepEqual(asked, []);
+  assert.equal(statusOf(state).crowd.ready, 2, 'the board and the report see the count');
+  // Off by default (tests and tools that do not ask for it make no funding requests).
+  const quiet = createExchangeAutopilot({ getJson, now: () => clock, state: freshState(), options: { symbols: ['BTC-USD'], trainBars: 600 } });
+  asked.length = 0;
+  await quiet.tick();
+  assert.deepEqual(asked, []);
 });
 
 // ---------- lessons (docs/LESSONS.md): incidents replayed, so they cannot come back ----------
