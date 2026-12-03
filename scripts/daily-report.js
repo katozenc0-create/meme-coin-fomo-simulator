@@ -54,6 +54,7 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
     // Profit taken or given back: trades whose best close was 0.5R+ in profit, and how they ended.
     const peaked = (exchange.history || []).filter(trade => Number.isFinite(trade.peakR) && trade.peakR >= .5);
     if (peaked.length) lines.push(`- Profit given back: ${peaked.filter(trade => trade.r <= 0).length} of ${peaked.length} trades that were 0.5R+ in profit (on closes) ended at or below zero; mean peak ${(peaked.reduce((s, x) => s + x.peakR, 0) / peaked.length).toFixed(2)}R, mean exit ${(peaked.reduce((s, x) => s + x.r, 0) / peaked.length).toFixed(2)}R`);
+    if (exchange.mood) lines.push(`- Market mood: Fear & Greed ${exchange.mood.value} (${exchange.mood.label}, ${exchange.mood.day}); the mood filter blocks ${exchange.mood.value < 25 ? 'new shorts' : exchange.mood.value > 75 ? 'new longs' : 'nothing'} today`);
     if (f) lines.push(`- Forward test (normal book): ${f.trades} trades over ${f.weeks ?? '?'} weeks, mean ${f.meanR.toFixed(2)}R`);
     if (exchange.live) lines.push(`- Real money: LOCKED, ${exchange.live.met}/${exchange.live.total}; next: ${(exchange.live.conditions.find(c => !c.ok) || { text: 'all met: owner decides' }).text}`);
     const execution = exchange.execution && exchange.execution.coins ? exchange.execution : null;
