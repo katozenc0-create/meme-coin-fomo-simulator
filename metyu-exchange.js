@@ -121,6 +121,10 @@
     killDrawdown: .15,        // -15% from the peak: close everything and halt
     cooldownHours: 6,         // no re-entry on a coin for 6 h after a losing trade on it
     timeStopHours: 72,
+    // Profit lock (owner's request, 3 Dec 2026): once the best close is 0.75R in profit the stop goes to
+    // +0.25R, at 1R to +0.5R, so a trade that was well in profit never closes at zero. On the 2-year
+    // training window it changed the mean by -0.001R (neutral); the ATR trail still runs on top.
+    profitLock: Object.freeze([Object.freeze({ atR: 1, lockR: .5 }), Object.freeze({ atR: .75, lockR: .25 })]),
     minTrades: 30,            // the evidence gate's bar, the same as the Prediction Lab's
     minWeeks: 12,             // ...and at least 12 different weeks with trades: trades in one week move together
     familySize: 12,           // strategies x tiers tested at once (6 x 2): the gate's interval is corrected for them
@@ -696,7 +700,7 @@
    * autopilot can walk 1-minute bars incrementally. `trail: false` checks a still-forming bar for
    * stop / target / liquidation hits without trailing on its unfinished close.
    */
-  function replayPosition(position, bars, { now = Infinity, costs = COSTS, timeStopHours = RULES.timeStopHours, trail = true } = {}) {
+  function replayPosition(position, bars, { now = Infinity, costs = COSTS, timeStopHours = RULES.timeStopHours, trail = true, profitLock = RULES.profitLock } = {}) {
     const long = position.side === 'LONG';
     const atrValue = position.atr;
     let stop = finite(position.stop) ? position.stop : position.initialStop;
@@ -724,6 +728,16 @@
       if (!trail) continue;
       // Trail only on closes, after the bar is done.
       best = long ? Math.max(best, bar.c) : Math.min(best, bar.c);
+      // Profit lock (RULES.profitLock): keep part of a profit the trade already had on a close.
+      if (finite(position.initialStop) && Math.abs(position.entry - position.initialStop) > 0) {
+        const unit = Math.abs(position.entry - position.initialStop);
+        const peakR = (long ? best - position.entry : position.entry - best) / unit;
+        const step = profitLock.find(level => peakR >= level.atR);
+        if (step) {
+          const lock = long ? position.entry + step.lockR * unit : position.entry - step.lockR * unit;
+          stop = long ? Math.max(stop, lock) : Math.min(stop, lock);
+        }
+      }
       if (finite(atrValue) && atrValue > 0) {
         const moved = long ? best - position.entry : position.entry - best;
         if (moved >= 1.5 * atrValue) {

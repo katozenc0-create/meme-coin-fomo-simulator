@@ -303,3 +303,20 @@ On these three weeks, closing everything at +1R would have moved the mean from �
 - The exits stay as they are. The edge has to come from entries, which the gate judges, for example the new `trend4hCalm`.
 
 **Now measured on every trade.** Each closed trade records `peakR`, its best close while open. The daily report shows "profit given back", so this can be followed forward instead of judged from a few weeks.
+
+## Crypto: why last night's winners closed at zero, and the profit lock (3 Dec 2026, adopted)
+
+**What happened.** Five shorts had been $18–32 in profit (0.7–1.25R) at 12:00 UTC on 3 Dec, when the market bottomed. A rally between 12:00 and 14:30 closed them at about zero: PEPE +$5, ADA +$5, INJ −$1.5, SOL −$0.4, UNI −$0.8.
+
+**Two causes.**
+1. All five positions were shorts, so one move against them hit them all at once.
+2. The ATR trail moved the stop to break-even at +1.5 ATR, but trailed 2.5 ATR behind the best close. Until a trade gained more than 2.5 ATR, its stop stayed at the entry price, so the whole profit could be given back.
+
+**A/B on the 2-year training window** (forced retrains on the same data, 6 strategies × 2 tiers):
+
+| Rule | Mean change in R per strategy |
+|---|---|
+| Profit lock: at a best close of +0.75R the stop goes to +0.25R; at +1R it goes to +0.5R | −0.001 (neutral) |
+| Tighter trail: 1.5 ATR instead of 2.5 | −0.005 (neutral) |
+
+**Verdict.** Neither rule changes the long-run expectation. The profit lock does exactly what the owner asked for: a trade that was well in profit keeps part of it instead of closing at zero, at no cost to the expectation. It is **adopted** as `RULES.profitLock`, and the ATR trail still runs on top of it. The evidence gate is unchanged: the strategies are now judged with this exit.
