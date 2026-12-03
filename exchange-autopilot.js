@@ -689,6 +689,8 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     lab: state.lab ? { at: state.lab.at, rule: state.lab.rule, families: state.lab.families, variants: state.lab.variants.length, promoted: state.lab.promoted } : null,
     // The linked wallet's security check (counts only, no address): the board warns from it.
     accountSecurity: accountLink && accountLink.linked ? { ...(accountLink.security || {}), verifiedAt: accountLink.verifiedAt } : null,
+    // The perps account as the server sees it: counts and the chain check only (never an address or an amount).
+    accountPerps: accountLink && accountLink.perps ? (({ linked, positions, agents, checkedAt, chain, error }) => ({ linked: !!linked, positions: Number.isFinite(positions) ? positions : null, agents: Number.isFinite(agents) ? agents : null, checkedAt: checkedAt || null, chain: chain ? { status: chain.status, checkedAt: chain.checkedAt || null } : null, ...(error ? { error: String(error).slice(0, 80) } : {}) }))(accountLink.perps) : null,
     charts
   };
 }

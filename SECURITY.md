@@ -118,6 +118,8 @@ The account sync then reads, through `POST /info` only:
 
 The full detail is sealed with the board passphrase. Publicly, only counts are published: linked, the number of positions and the number of agents. No address, amount or coin is published.
 
+The sealed box also holds the two public addresses (Solana and Hyperliquid). After you unlock **My account** with the passphrase, the board can link both wallets on your device in one step. They stay in that browser's storage, exactly as with linking by hand. They are never in a public file.
+
 If an agent you did not approve appears, revoke it in the app. The Fomo app itself may use one.
 
 Never paste a private key, the Fomo recovery phrase or a Privy export anywhere. Metyu needs only the public address.

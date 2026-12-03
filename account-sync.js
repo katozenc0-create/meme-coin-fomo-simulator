@@ -140,6 +140,7 @@ function solanaProvider({ address, rpcUrl, balancesUrl, priceUrl = Wallet.DEFAUL
   if (rpcUrl && !/^https:\/\/[a-z0-9.-]+(\/[\w./-]*)?$/i.test(rpcUrl)) throw new Error('SOLANA_RPC_URL must be an https URL');
   return {
     name: 'solana',
+    address: wallet,      // sealed only (the board links it on the owner's device after unlocking)
     // An address cannot sign anything: view-only by construction.
     async permissions() { return { canView: true, canTrade: false, canWithdraw: false, canTransfer: false, raw: { type: 'public address', network: 'solana', canSign: false } }; },
     balances: () => Wallet.solanaBalances({ address: wallet, rpcUrl, priceUrl, fetchImpl, ...(balancesUrl === undefined ? {} : { balancesUrl }) }),
@@ -159,6 +160,7 @@ function hyperliquidProvider({ address, fetchImpl = fetch }) {
   address = checked.address;
   return {
     name: 'hyperliquid',
+    perpsAddress: address, // sealed only, like the Solana address
     async permissions() { return { canView: true, canTrade: false, canWithdraw: false, canTransfer: false, raw: { type: 'public address', network: 'hyperliquid', canSign: false } }; },
     async balances() { return []; },
     perps: () => hyperliquidAccount({ address, fetchImpl }),
@@ -221,6 +223,7 @@ function providerFromEnv(env = process.env, { fetchImpl = fetch } = {}) {
       if (!provider) return perps;
       provider.perps = perps.perps;
       provider.chain = perps.chain;
+      provider.perpsAddress = perps.perpsAddress;
     }
   }
   return provider;
@@ -272,7 +275,10 @@ async function syncAccount({ provider, passphrase, getJson, now = () => Date.now
   const snapshot = {
     kind: 'account', provider: provider.name, verifiedAt, viewOnly: true, permissions: permissions.raw,
     balances, totalUsd: balances.reduce((sum, b) => sum + (b.usd || 0), 0) + perpsUsd, unpriced: balances.filter(b => b.usd === null).map(b => b.asset),
-    ...(approvals ? { approvals } : {}), ...(perps ? { perps } : {}), security
+    ...(approvals ? { approvals } : {}), ...(perps ? { perps } : {}), security,
+    // The two PUBLIC addresses, inside the sealed box only: after unlocking, the board can link both
+    // wallets on the owner's device in one step. Never in the public file.
+    addresses: { ...(provider.name === 'solana' && provider.address ? { solana: provider.address } : {}), ...(provider.perpsAddress ? { hyperliquid: provider.perpsAddress } : {}) }
   };
   const box = await Vault.seal(snapshot, passphrase, { label: 'metyu-account' });
   return { box, snapshot, publicInfo: { kind: 'account-public', linked: true, provider: provider.name, verifiedAt, viewOnly: true, security, ...(perpsPublic ? { perps: perpsPublic } : {}) } };
