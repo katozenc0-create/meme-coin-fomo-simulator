@@ -38,7 +38,7 @@ for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^
 fs.mkdirSync(args.cache, { recursive: true });
 const cached = async (name, load) => {
   const file = path.join(args.cache, name);
-  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const value = await load();
   fs.writeFileSync(file, JSON.stringify(value));
   return value;
