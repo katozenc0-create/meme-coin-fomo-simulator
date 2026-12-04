@@ -20,7 +20,7 @@ The owner manages Metyu from an iPhone only (30 Nov 2026). Two attempts to insta
 ## Runner 2: App Platform (about $10–12 a month, the owner's choice)
 1. Open `https://cloud.digitalocean.com/apps/new?repo=https://github.com/katozenc0-create/meme-coin-fomo-simulator/tree/main`. DigitalOcean reads `.do/deploy.template.yaml`: a **worker** named `metyu-realtime` with 1 vCPU and 1 GB, built from the `Dockerfile`.
 2. Fill the encrypted fields, pasting each value straight into its field:
-   - `GH_TOKEN`: a fine-grained token, this repository only, with **Contents: Read and write** and **Variables: Read-only**;
+   - `GH_TOKEN`: a fine-grained token, this repository only, with **Contents: Read and write**, **Variables: Read-only** and **Actions: Read and write** (the last one lets the server start the watchdog every hour);
    - `SOLANA_WALLET_ADDRESS` and `HYPERLIQUID_ADDRESS`: public addresses;
    - `METYU_BOARD_PASSPHRASE`: the board passphrase.
 3. **Create / Deploy.** The worker starts and waits.
@@ -50,7 +50,7 @@ The owner installed the real-time runner on a DigitalOcean Droplet with the **Te
 ## Runner 4: Railway (chosen 1 Dec 2026; in progress)
 The owner already uses Railway, so the runner moves there. It is the same `Dockerfile` as App Platform, and it needs no terminal.
 - Railway → New → GitHub repo `meme-coin-fomo-simulator`. This is a separate, **unexposed** service; the "Metyu portfolio" site is another one.
-- **Variables:** `GH_TOKEN` (the token `metyu-server-3`: Contents read-write and Variables read-only), `GITHUB_REPOSITORY`, `SOLANA_WALLET_ADDRESS` and `METYU_BOARD_PASSPHRASE`.
+- **Variables:** `GH_TOKEN` (the token `metyu-server-3`: Contents read-write and Variables read-only; add Actions read-write so the server starts the watchdog hourly: GitHub → Settings → Developer settings → Fine-grained tokens → the token → Edit → Repository permissions → Actions → Read and write → Update. The token value stays the same), `GITHUB_REPOSITORY`, `SOLANA_WALLET_ADDRESS` and `METYU_BOARD_PASSPHRASE`.
 - When the deploy log shows `realtime: waiting: … METYU_RUNNER=external`, set that repository variable.
 - **Status on 1 Dec, 18:14:** the service is deployed and waiting. `GH_TOKEN` held an extra word (a Turkish "ı" after the token), so it must be pasted again on its own. Since 2.21.3 the runner trims spaces and names this mistake plainly.
 

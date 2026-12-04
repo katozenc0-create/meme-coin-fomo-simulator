@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.33.4: the watchdog runs hourly again, started by the runner
+
+- **The problem.** GitHub's hourly watchdog schedule is best-effort, and from late November 2026 it ran about once a day. The first wallet-law alert, a withdrawal from the perps account at 21:14 UTC on 3 Dec, was in the published state but did not reach the owner's phone overnight.
+- **The fix.** The always-on runner (`scripts/realtime.sh`) now starts the watchdog workflow once an hour (`scripts/watchdog-dispatch.js`, `workflow_dispatch`). The token goes only to that call and is never printed.
+- This needs the runner's GitHub token to have **Actions: read and write** on this repository. Without it GitHub answers 403: the runner logs the reason, and GitHub's schedule remains the fallback.
+
 ## 2.33.3: the crowding filter survives a deploy, the preflight counts costs on the venue's coins, and GDELT backs off
 
 - **GDELT** answered 429 every hour from Railway's shared address, and each answer was logged as an alarm. A news failure is now information only, not an alarm. After a failure GDELT is asked less often (1, 2, 4 … at most 12 h) until it answers. `status.news` and the daily report say "unavailable".

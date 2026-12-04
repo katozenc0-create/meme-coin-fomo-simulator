@@ -250,6 +250,21 @@ test('repo-vars: only the known variables with safe values reach the real-time r
   assert.equal(asked.auth, 'Bearer t0k', 'spaces and line breaks around a pasted token are trimmed');
 });
 
+const dispatch = require('../scripts/watchdog-dispatch.js');
+test('watchdog-dispatch: the runner starts the watchdog hourly, so an alert does not wait for GitHub\'s schedule', async () => {
+  let asked;
+  const fetchImpl = async (url, init) => { asked = { url, method: init.method, auth: init.headers.Authorization, body: JSON.parse(init.body) }; return { status: 204 }; };
+  assert.equal(await dispatch.dispatchWatchdog({ repo: 'someone/metyu', token: ' t0k\n', fetchImpl }), true);
+  assert.deepEqual(asked, { url: 'https://api.github.com/repos/someone/metyu/actions/workflows/watchdog.yml/dispatches', method: 'POST', auth: 'Bearer t0k', body: { ref: 'main' } });
+  await assert.rejects(dispatch.dispatchWatchdog({ repo: 'someone/metyu', token: 't0k', fetchImpl: async () => ({ status: 403 }) }), /Actions: read and write/);
+  await assert.rejects(dispatch.dispatchWatchdog({ repo: 'someone/metyu', token: 't0k', fetchImpl: async () => ({ status: 401 }) }), /expired or deleted/);
+  await assert.rejects(dispatch.dispatchWatchdog({ repo: 'someone/metyu', token: 'abc def', fetchImpl }), /paste the token alone/);
+  await assert.rejects(dispatch.dispatchWatchdog({ repo: 'bad repo', token: 't0k', fetchImpl }), /GITHUB_REPOSITORY/);
+  const script = fs.readFileSync(path.join(ROOT, 'scripts/realtime.sh'), 'utf8');
+  assert.match(script, /\$\(\(i % 60\)\) -eq 3 \]; then\n\s+env "\$\{NO_SECRETS\[@\]\}" GH_TOKEN=.*node scripts\/watchdog-dispatch\.js \|\| true/, 'once an hour, the token only for this call, never fatal');
+  assert.match(fs.readFileSync(path.join(ROOT, '.github/workflows/watchdog.yml'), 'utf8'), /workflow_dispatch:/, 'the workflow accepts the start');
+});
+
 test('realtime.sh runs the same crypto settings as the GitHub workflow and keeps one writer', () => {
   const script = fs.readFileSync(path.join(ROOT, 'scripts/realtime.sh'), 'utf8');
   const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/autopilot.yml'), 'utf8');
