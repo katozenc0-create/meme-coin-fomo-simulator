@@ -868,7 +868,8 @@ test('overview shows the market at a glance: BTC 4h direction, how long, and bre
   await page.waitForFunction(() => !document.querySelector('#ovMarket').hidden);
   assert.equal(await text(page, '#ovMarket'), 'Market: BTC 4h downtrend for 3 days · coins 29 down · 2 range · 0 up');
   // The simple board is exactly two screens (the owner's choice): the overview and the terminal.
-  for (const id of ['#ovReal', '#ovPerpsLine', '#ovMarket', '#ovEquity', '#ovToday', '#ovOpen', '#ovGates', '#ovLive', '#ovHealth', '#ovPositions', '#terminal']) assert.ok(await page.locator(id).isVisible(), `${id} is on the simple board`);
+  assert.ok(await page.locator('#ovReal').isHidden(), 'the Fomo main wallet is not on the overview (the owner\'s choice): only the trading wallet');
+  for (const id of ['#ovPerpsLine', '#ovMarket', '#ovEquity', '#ovToday', '#ovOpen', '#ovGates', '#ovLive', '#ovHealth', '#ovPositions', '#terminal']) assert.ok(await page.locator(id).isVisible(), `${id} is on the simple board`);
   for (const id of ['#ovDigest', '#walletPanel', '#exchangePanel']) assert.ok(await page.locator(id).isHidden(), `${id} is hidden`);
   await page.click('#layoutBtn');
   assert.ok(await page.locator('#ovDigest').isVisible(), 'all panels: the detail is back');
@@ -996,7 +997,7 @@ test('Fomo perps account: linked on the board by its public 0x address, read fro
   assert.deepEqual(page.errors, []);
 });
 
-test('two wallets: both lines always on the overview; unlocking the account links both on this device in one step', async () => {
+test('wallets: only the trading wallet (perps) on the overview; unlocking the account links both on this device in one step', async () => {
   const Vault = require('../../metyu-vault.js');
   const X = require('../../metyu-exchange.js');
   const { freshState, statusOf } = require('../../exchange-autopilot.js');
@@ -1032,11 +1033,12 @@ test('two wallets: both lines always on the overview; unlocking the account link
   await page.route('https://api.hyperliquid.xyz/info', route => route.fulfill({ json: answers[JSON.parse(route.request().postData()).type] || {}, headers: { 'access-control-allow-origin': '*' } }));
   await page.goto(`${env.base}/board.html?exchange=${encodeURIComponent(exchangeUrl)}&account=${encodeURIComponent(accountUrl)}`);
   await page.waitForSelector('#overview:not([hidden])');
-  // Before: both lines are there, each with a Link button; the perps line says what the server sees.
-  assert.equal(await text(page, '#ovWallet'), 'not linked');
+  // Before: only the trading wallet line, with its Link button; it says what the server sees.
+  assert.ok(await page.locator('#ovReal').isHidden(), 'the Fomo main wallet is not on the overview');
+  assert.match(await text(page, '.ov-group.real'), /the trading wallet/i);
   assert.equal(await text(page, '#ovPerps'), 'not linked');
   assert.match(await text(page, '#ovPerpsSub'), /^on the server: 0 open · chain ✓ reconciled · link here to see the value$/);
-  assert.ok(await page.locator('#ovWalletLink').isVisible() && await page.locator('#ovPerpsLink').isVisible());
+  assert.ok(await page.locator('#ovPerpsLink').isVisible());
   // "Link →" opens all panels; with the sealed account there, the passphrase shortcut is offered.
   await page.click('#ovPerpsLink');
   assert.equal(await page.evaluate(() => document.body.classList.contains('compact')), false);
@@ -1047,11 +1049,10 @@ test('two wallets: both lines always on the overview; unlocking the account link
   assert.match(await text(page, '#acStatus'), /Linked on this device: the Solana wallet and the Fomo perps account/);
   assert.equal(await page.evaluate(() => localStorage.getItem('metyuBoard.solanaWallet')), solana);
   assert.equal(await page.evaluate(() => localStorage.getItem('metyuBoard.perpsAddress')), hyper);
-  await page.waitForSelector('#ovRealTotal:not([hidden])');
-  assert.equal(await text(page, '#ovWallet'), '$300');
-  assert.equal(await text(page, '#ovPerps'), '$513');
-  assert.equal(await text(page, '#ovRealTotal'), 'Both wallets: $833 (Solana $300 + perps $533)');
-  assert.ok(await page.locator('#ovWalletLink').isHidden() && await page.locator('#ovPerpsLink').isHidden());
+  await page.waitForFunction(() => document.querySelector('#ovPerps').textContent === '$513');
+  await page.waitForFunction(() => document.querySelector('#ovWallet').textContent === '$300');
+  assert.ok(await page.locator('#ovReal').isHidden() && await page.locator('#ovRealTotal').isHidden(), 'still only the trading wallet on the overview, no two-wallet total');
+  assert.ok(await page.locator('#ovPerpsLink').isHidden());
   assert.ok(await page.locator('#wShortcut').isHidden(), 'nothing left to link');
   const leaks = seen.filter(r => (r.url.includes(hyper) || r.body.includes(hyper) || r.url.includes(solana) || r.body.includes(solana)) && !['api.hyperliquid.xyz', 'lite-api.jup.ag', 'api.jup.ag', 'api.mainnet-beta.solana.com'].includes(new URL(r.url).host));
   assert.deepEqual(leaks, [], 'the addresses only go to the chains that are read');
