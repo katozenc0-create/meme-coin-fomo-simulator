@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-SHxmohAVSCKWK+xl1faHDdKWmH9HPbGpkxTa9Qhe4yA=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/pol5Zoz8JD6m7UKPsrslg0roPEuwLYzYfs04OyU10c=' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0a140e" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -234,9 +234,9 @@
     <p class="sec-alert" id="secAlert" role="alert" hidden></p>
     <section class="panel overview" id="overview" aria-label="Metyu live overview" hidden>
       <div class="ov-head"><h2>Metyu · live overview</h2><span class="badge ov-fresh" id="ovFresh">—</span></div>
-      <p class="ov-group real">Real money · read-only · my two wallets</p>
-      <div class="ov-real" id="ovReal"><span><span class="kind real">REAL · READ-ONLY</span> 1 · Main wallet · Fomo (Solana)</span><strong id="ovWallet">not linked</strong><span id="ovWalletSub">link a public address in the wallet panel</span><button type="button" class="ov-link" id="ovWalletLink" data-go="wAddress" hidden>Link →</button></div>
-      <div class="ov-real" id="ovPerpsLine"><span><span class="kind real">REAL · READ-ONLY</span> 2 · Fomo perps (Hyperliquid)</span><strong id="ovPerps">not linked</strong><span id="ovPerpsSub">link a public 0x address in the wallet panel</span><button type="button" class="ov-link" id="ovPerpsLink" data-go="pAddress" hidden>Link →</button></div>
+      <p class="ov-group real">Real money · read-only · the trading wallet</p>
+      <div class="ov-real" id="ovReal" hidden><span><span class="kind real">REAL · READ-ONLY</span> 1 · Main wallet · Fomo (Solana)</span><strong id="ovWallet">not linked</strong><span id="ovWalletSub">link a public address in the wallet panel</span><button type="button" class="ov-link" id="ovWalletLink" data-go="wAddress" hidden>Link →</button></div>
+      <div class="ov-real" id="ovPerpsLine"><span><span class="kind real">REAL · READ-ONLY</span> Trading wallet · Fomo perps (Hyperliquid)</span><strong id="ovPerps">not linked</strong><span id="ovPerpsSub">link a public 0x address in the wallet panel</span><button type="button" class="ov-link" id="ovPerpsLink" data-go="pAddress" hidden>Link →</button></div>
       <p class="ov-realtotal" id="ovRealTotal" hidden></p>
       <p class="ov-group">Virtual money · paper trading</p>
       <p class="note ov-market" id="ovMarket" hidden></p>
@@ -1513,7 +1513,8 @@
       // ---------- the two wallets together ----------
       function renderRealTotal() {
         const both = walletAddress && perpsAddress && walletVerified && perpsRead;
-        $('#ovRealTotal').hidden = !both;
+        // The overview shows only the trading wallet (the owner's choice, 4 Dec 2026): no two-wallet total there.
+        $('#ovRealTotal').hidden = true;
         if (both) $('#ovRealTotal').textContent = `Both wallets: ${formatMoney(walletVerified.total + perpsRead.account.accountValue + (perpsRead.account.spotUsdc || 0))} (Solana ${formatMoney(walletVerified.total)} + perps ${formatMoney(perpsRead.account.accountValue + (perpsRead.account.spotUsdc || 0))})`;
       }
       function updateShortcut() {

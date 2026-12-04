@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.33.5: the overview shows only the trading wallet
+
+- As the owner asked (4 Dec 2026), the Live Board's overview now shows only the wallet Metyu would trade with: the Fomo perps account on Hyperliquid.
+- The Fomo main wallet (Solana) and the two-wallet total are no longer on the overview. The main wallet stays in the wallet panel under "All panels", and the server keeps checking it read-only for wallet security.
+- Service worker cache `metyu-shell-v15`.
+
 ## 2.33.4: the watchdog runs hourly again, started by the runner
 
 - **The problem.** GitHub's hourly watchdog schedule is best-effort, and from late November 2026 it ran about once a day. The first wallet-law alert, a withdrawal from the perps account at 21:14 UTC on 3 Dec, was in the published state but did not reach the owner's phone overnight.
