@@ -19,7 +19,7 @@ What runs there: `scripts/realtime.sh` as a hardened systemd service (`deploy/me
 ## 2. A GitHub token for the server only (owner)
 GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate:
 - Repository access: **only** this repository.
-- Permissions: **Contents: Read and write** (to publish the state) and **Variables: Read-only** (the phone controls). Nothing else.
+- Permissions: **Contents: Read and write** (to publish the state), **Variables: Read-only** (the phone controls) and **Actions: Read and write** (to start the watchdog hourly; optional, GitHub's own schedule is the fallback). Nothing else.
 - Expiration: 90 days. Renew before it ends; the board shows stale data if publishing stops.
 
 The token goes **only** into `/etc/metyu/secrets.env` on the server. It never goes into chat, the repository or the board.
