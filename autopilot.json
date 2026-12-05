@@ -1,0 +1,2874 @@
+{
+ "version": 1,
+ "createdAt": "2026-11-12T21:59:56.133Z",
+ "lastTick": "2026-12-05T20:39:34.139Z",
+ "lastMarketsRefresh": 1796502871789,
+ "account": {
+  "bankroll": 10000,
+  "cash": 9012.214974120232,
+  "peak": 10000,
+  "halted": false,
+  "realized": -401.0329714614596,
+  "trades": 30,
+  "wins": 9
+ },
+ "watch": [
+  {
+   "id": "6884119",
+   "question": "Jensen Huang divorce by December 31, 2026?",
+   "slug": "jensen-huang-divorce-in-2026",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.0405,
+   "spread": 0.006999999999999999,
+   "volume": 1438915.5226759997,
+   "liquidity": 25591.93763,
+   "endDate": "2027-01-01T04:59:00Z",
+   "negRisk": false,
+   "feeRate": 0.01,
+   "feeExponent": 1,
+   "feeType": "politics_fees",
+   "eventId": "6884119",
+   "tokenIds": {
+    "YES": "112979941438829737800400495517316534522150056152145374913362684879882796860277",
+    "NO": "111879023992805727427888007395202674359981965399934800914169457259690591042100"
+   }
+  },
+  {
+   "id": "679022",
+   "question": "Will David Lisnard win the 2027 French presidential election?",
+   "slug": "will-david-lisnard-win-the-2027-french-presidential-election",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.326,
+   "spread": 0.010000000000000009,
+   "volume": 10466921.436632002,
+   "liquidity": 431137.31744,
+   "endDate": "2027-04-19T03:59:00Z",
+   "negRisk": true,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "politics_elections_fees",
+   "eventId": "679022",
+   "tokenIds": {
+    "YES": "55404192439775628931124671719520886657525387168536821457706619003199189099864",
+    "NO": "79358475953126059185096320578578995575874288599466094920037110232928386404141"
+   }
+  },
+  {
+   "id": "3215007",
+   "question": "Will there be no change in Fed interest rates after the December 2026 meeting?",
+   "slug": "will-there-be-no-change-in-fed-interest-rates-after-the-december-2026-meeting-20260729232808635",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.0185,
+   "spread": 0.0010000000000000009,
+   "volume": 27988400.734916,
+   "liquidity": 1088834.32651,
+   "endDate": "2026-12-09T23:59:00Z",
+   "negRisk": true,
+   "feeRate": 0.01,
+   "feeExponent": 1,
+   "feeType": "economics_fees",
+   "eventId": "3215007",
+   "tokenIds": {
+    "YES": "42865728742506860386768556888821101266630139112044622335353850919229585308601",
+    "NO": "8077351031134730167836761678618167504307708651130165095377248922919635337796"
+   }
+  },
+  {
+   "id": "678416",
+   "question": "Will Avengers: Doomsday be the top grossing movie of 2026?",
+   "slug": "will-avengers-doomsday-be-the-top-grossing-movie-of-2026",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.2195,
+   "spread": 0.0010000000000000009,
+   "volume": 2815961.569047001,
+   "liquidity": 105270.35616,
+   "endDate": "2027-01-08T04:59:00Z",
+   "negRisk": true,
+   "feeRate": 0.01,
+   "feeExponent": 1,
+   "feeType": "culture_fees",
+   "eventId": "678416",
+   "tokenIds": {
+    "YES": "89576274136595202327975910079635847102293810595609428633134997662847357374694",
+    "NO": "95857328899006698426560952919509163544152315663112942013127648104914930931076"
+   }
+  },
+  {
+   "id": "7287077",
+   "question": "Jensen Huang announced resignation or removal again by December 31, 2026?",
+   "slug": "jensen-huang-announced-resignation-or-removal-again-by-december-31-2026",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.1665,
+   "spread": 0.010999999999999982,
+   "volume": 2307409.741849,
+   "liquidity": 107857.22047,
+   "endDate": "2027-01-01T04:59:00Z",
+   "negRisk": false,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "tech_fees",
+   "eventId": "7287077",
+   "tokenIds": {
+    "YES": "104615288227641223664925298123106338941144556766166776051999421272793374618107",
+    "NO": "31974660829317869547552665064188378890255329823905672028246249390064124452340"
+   }
+  },
+  {
+   "id": "1361093",
+   "question": "Will Kansas City Chiefs win the 2027 NFL AFC Championship?",
+   "slug": "will-kansas-city-chiefs-win-the-2027-nfl-afc-championship-257",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.175,
+   "spread": 0.009999999999999981,
+   "volume": 367343.918532,
+   "liquidity": 69152.4135,
+   "endDate": "2027-04-01T03:59:00Z",
+   "negRisk": true,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "sports_fees_v3",
+   "eventId": "1361093",
+   "tokenIds": {
+    "YES": "5076386579073864193707459507041942107897749047382054697895954527358150359110",
+    "NO": "64830296275830415752410859296668100331918801059870039430620174434148646915612"
+   }
+  },
+  {
+   "id": "1144471",
+   "question": "Will Satoshi move any Bitcoin in 2026?",
+   "slug": "will-satoshi-move-any-bitcoin-in-2026",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.4325,
+   "spread": 0.009000000000000008,
+   "volume": 13899947.477138,
+   "liquidity": 258885.15029,
+   "endDate": "2027-01-01T04:59:00Z",
+   "negRisk": false,
+   "feeRate": 0.01,
+   "feeExponent": 1,
+   "feeType": "crypto_fees_v2",
+   "eventId": "1144471",
+   "tokenIds": {
+    "YES": "112007327373263623178671509828927834172092799802464528122988153704237637965568",
+    "NO": "69471008782374192790909758203453762302247599306255707151301915677252063291760"
+   }
+  },
+  {
+   "id": "7482692",
+   "question": "UFC Fight Night: Yaroslav Amosov vs. Ian Machado Garry (Welterweight, Main Card)",
+   "slug": "ufc-yar-ian1-2026-12-05",
+   "eventSlug": "",
+   "outcomes": [
+    "Yaroslav Amosov",
+    "Ian Machado Garry"
+   ],
+   "yesPrice": 0.415,
+   "spread": 0.010000000000000009,
+   "volume": 1800825.675162,
+   "liquidity": 26623.449,
+   "endDate": "2026-12-06T04:59:59.999Z",
+   "negRisk": false,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "sports_fees_v3",
+   "eventId": "7482692",
+   "tokenIds": {
+    "YES": "66079584738935297569909011670531019224139616540580783212393371144295927714527",
+    "NO": "52417426091206278136612719031656004741325367652081297606259652919370693734601"
+   }
+  },
+  {
+   "id": "3215008",
+   "question": "Will the Fed increase interest rates by 25 bps after the December 2026 meeting?",
+   "slug": "will-the-fed-increase-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808636",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.9645,
+   "spread": 0.0010000000000000009,
+   "volume": 22586274.665393002,
+   "liquidity": 1066398.33812,
+   "endDate": "2026-12-09T23:59:00Z",
+   "negRisk": true,
+   "feeRate": 0.01,
+   "feeExponent": 1,
+   "feeType": "economics_fees",
+   "eventId": "3215008",
+   "tokenIds": {
+    "YES": "111662129652828266889360374468657435151479595863413519836161861837506140152890",
+    "NO": "94483965432909797688470702512207472940215538148754820061518518664128018848687"
+   }
+  },
+  {
+   "id": "1339768",
+   "question": "Will Bitcoin dip to $40,000 by December 31, 2026?",
+   "slug": "will-bitcoin-dip-to-40000-by-december-31-2026-593-522-842-874-931-776-991-167-531-959",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.714,
+   "spread": 0.0020000000000000018,
+   "volume": 5587362.697544001,
+   "liquidity": 112426.79232,
+   "endDate": "2027-01-01T05:00:00Z",
+   "negRisk": false,
+   "feeRate": 0.01,
+   "feeExponent": 1,
+   "feeType": "crypto_fees_v2",
+   "eventId": "1339768",
+   "tokenIds": {
+    "YES": "4255890554350661695724949176183233033027635903850796430457642328613772591960",
+    "NO": "69924622127743346860742491804606293768199148137604178160078893238641086573607"
+   }
+  },
+  {
+   "id": "7567687",
+   "question": "UFC Fight Night: Israel Adesanya vs. Roman Kopylov (Middleweight, Main Card)",
+   "slug": "ufc-isr-rom-2026-12-05",
+   "eventSlug": "",
+   "outcomes": [
+    "Israel Adesanya",
+    "Roman Kopylov"
+   ],
+   "yesPrice": 0.605,
+   "spread": 0.010000000000000009,
+   "volume": 906753.14226,
+   "liquidity": 237297.9633,
+   "endDate": "2026-12-06T04:59:59.999Z",
+   "negRisk": false,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "sports_fees_v3",
+   "eventId": "7567687",
+   "tokenIds": {
+    "YES": "578457066370974643036345021678323610728916912068393302712987699146567712768",
+    "NO": "578457066370974643036345021678323610728916912068393302712987699146567712769"
+   }
+  },
+  {
+   "id": "7401045",
+   "question": "Will FC Barcelona win on 2026-12-05?",
+   "slug": "lal-bar-cel-2026-12-05-bar",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.755,
+   "spread": 0.010000000000000009,
+   "volume": 795960.0879579998,
+   "liquidity": 150968.5887,
+   "endDate": "2026-12-05T20:00:00Z",
+   "negRisk": true,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "sports_fees_v3",
+   "eventId": "7401045",
+   "tokenIds": {
+    "YES": "93452367589932442789818780057485259711915006933212065322879776834713677579750",
+    "NO": "22488362377329821392861823070666364674248909339363076564814766313428311955966"
+   }
+  },
+  {
+   "id": "7608278",
+   "question": "Counter-Strike: BIG vs SAW (BO3) - ROG Journey Playoffs",
+   "slug": "cs2-big5-saw2-2026-12-05",
+   "eventSlug": "",
+   "outcomes": [
+    "BIG",
+    "SAW"
+   ],
+   "yesPrice": 0.1015,
+   "spread": 0.012999999999999998,
+   "volume": 454121.8163950001,
+   "liquidity": 36974.66969,
+   "endDate": "2026-12-06T00:00:00Z",
+   "negRisk": false,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "sports_fees_v3",
+   "eventId": "7608278",
+   "tokenIds": {
+    "YES": "720542744469717278228880569910342000299857295610601596175939794836731723776",
+    "NO": "720542744469717278228880569910342000299857295610601596175939794836731723777"
+   }
+  },
+  {
+   "id": "7402498",
+   "question": "Brentford FC vs. Manchester City FC: O/U 3.5",
+   "slug": "epl-bre-mac-2026-12-05-total-3pt5",
+   "eventSlug": "",
+   "outcomes": [
+    "Over",
+    "Under"
+   ],
+   "yesPrice": 0.175,
+   "spread": 0.009999999999999981,
+   "volume": 431414.242288,
+   "liquidity": 58362.8817,
+   "endDate": "2026-12-05T20:00:00Z",
+   "negRisk": false,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "sports_fees_v3",
+   "eventId": "7402498",
+   "tokenIds": {
+    "YES": "24048219711103337995316375882178585417648790064955689419257455068986145932989",
+    "NO": "49032631379406747922312041110408884363771513280660391570766430026024347966575"
+   }
+  },
+  {
+   "id": "7465752",
+   "question": "Indiana vs. UCLA",
+   "slug": "cfb-ind-ucla-2026-12-05",
+   "eventSlug": "",
+   "outcomes": [
+    "Indiana",
+    "UCLA"
+   ],
+   "yesPrice": 0.855,
+   "spread": 0.010000000000000009,
+   "volume": 435593.69889900007,
+   "liquidity": 437059.4993,
+   "endDate": "2026-12-06T01:00:00Z",
+   "negRisk": false,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "sports_fees_v3",
+   "eventId": "7465752",
+   "tokenIds": {
+    "YES": "92494783113973760474728956111750597162875803249871661838009070955808224200654",
+    "NO": "38757023707896282118643736166366291040473266711214254552946466917537351055782"
+   }
+  },
+  {
+   "id": "7581272",
+   "question": "Will Bitcoin dip to $40,000 November 30-December 6?",
+   "slug": "will-bitcoin-dip-to-40k-november-30-december-6-2026",
+   "eventSlug": "",
+   "outcomes": [
+    "Yes",
+    "No"
+   ],
+   "yesPrice": 0.3925,
+   "spread": 0.0010000000000000009,
+   "volume": 392744.89874,
+   "liquidity": 50137.8283,
+   "endDate": "2026-12-07T05:00:00Z",
+   "negRisk": false,
+   "feeRate": 0.01,
+   "feeExponent": 1,
+   "feeType": "crypto_fees_v2",
+   "eventId": "7581272",
+   "tokenIds": {
+    "YES": "64869113345979062242286613258241176876881274516908663907130698783845018887862",
+    "NO": "44198925734478833453887998882298836428479520917548879004452778231362682499919"
+   }
+  },
+  {
+   "id": "7435213",
+   "question": "Toledo vs. Buffalo",
+   "slug": "cfb-toledo-buf-2026-12-05",
+   "eventSlug": "",
+   "outcomes": [
+    "Toledo",
+    "Buffalo"
+   ],
+   "yesPrice": 0.915,
+   "spread": 0.010000000000000009,
+   "volume": 349906.32353600004,
+   "liquidity": 100671.2965,
+   "endDate": "2026-12-05T17:00:00Z",
+   "negRisk": false,
+   "feeRate": 0.05,
+   "feeExponent": 1,
+   "feeType": "sports_fees_v3",
+   "eventId": "7435213",
+   "tokenIds": {
+    "YES": "84628372105938565839044715671480312802254980238604972503065593460578918769413",
+    "NO": "18830653815528770461117866309524814985523797793099066446262280160922730050719"
+   }
+  }
+ ],
+ "positions": {
+  "678416": {
+   "question": "Will Avengers: Doomsday be the top grossing movie of 2026?",
+   "cluster": "culture",
+   "url": "https://polymarket.com/market/will-avengers-doomsday-be-the-top-grossing-movie-of-2026",
+   "openedAt": "2026-12-01T12:45:45.831Z",
+   "lastAccrual": 1796503172520,
+   "position": {
+    "side": "NO",
+    "entry": 0.8651655402395538,
+    "margin": 96.77769413271072,
+    "leverage": 1,
+    "notional": 96.77769413271072,
+    "borrowed": 0,
+    "shares": 111.86031994052162,
+    "interest": 0,
+    "openedAt": 0,
+    "fees": 0,
+    "takerRate": 0.01,
+    "takerExponent": 1
+   },
+   "belief": 0.09962275835444152,
+   "beliefVariance": 0.04664430422755323,
+   "lastYes": 0.2195,
+   "spread": 0.0010000000000000009,
+   "learning": true
+  },
+  "679022": {
+   "question": "Will David Lisnard win the 2027 French presidential election?",
+   "cluster": "politics",
+   "url": "https://polymarket.com/market/will-david-lisnard-win-the-2027-french-presidential-election",
+   "openedAt": "2026-11-13T12:42:59.117Z",
+   "lastAccrual": 1796503172520,
+   "position": {
+    "side": "NO",
+    "entry": 0.83468351,
+    "margin": 98.85169048968613,
+    "leverage": 1,
+    "notional": 98.85169048968613,
+    "borrowed": 0,
+    "shares": 118.43014664287082,
+    "interest": 0,
+    "openedAt": 0,
+    "fees": 0,
+    "takerRate": 0.04,
+    "takerExponent": 1
+   },
+   "belief": 0.11656767944861926,
+   "beliefVariance": 0.2395032590433922,
+   "lastYes": 0.326,
+   "spread": 0.010000000000000009,
+   "learning": true
+  },
+  "1361093": {
+   "question": "Will Kansas City Chiefs win the 2027 NFL AFC Championship?",
+   "cluster": "sports",
+   "url": "https://polymarket.com/market/will-kansas-city-chiefs-win-the-2027-nfl-afc-championship-257",
+   "openedAt": "2026-12-04T19:03:41.686Z",
+   "lastAccrual": 1796503172520,
+   "position": {
+    "side": "NO",
+    "entry": 0.83721875,
+    "margin": 95.93394435995178,
+    "leverage": 1,
+    "notional": 95.93394435995178,
+    "borrowed": 0,
+    "shares": 114.58647379785961,
+    "interest": 0,
+    "openedAt": 0,
+    "fees": 0,
+    "takerRate": 0.05,
+    "takerExponent": 1
+   },
+   "belief": 0.1414692312382218,
+   "beliefVariance": 0.0359999806723785,
+   "lastYes": 0.175,
+   "spread": 0.009999999999999981,
+   "learning": true
+  },
+  "3215007": {
+   "question": "Will there be no change in Fed interest rates after the December 2026 meeting?",
+   "cluster": "economics",
+   "url": "https://polymarket.com/market/will-there-be-no-change-in-fed-interest-rates-after-the-december-2026-meeting-20260729232808635",
+   "openedAt": "2026-11-22T11:37:08.209Z",
+   "lastAccrual": 1796503172520,
+   "position": {
+    "side": "NO",
+    "entry": 0.9360726651759361,
+    "margin": 98.3141259259462,
+    "leverage": 1,
+    "notional": 98.3141259259462,
+    "borrowed": 0,
+    "shares": 105.02830558295165,
+    "interest": 0,
+    "openedAt": 0,
+    "fees": 0,
+    "takerRate": 0.01,
+    "takerExponent": 1
+   },
+   "belief": 0.03184673143656724,
+   "beliefVariance": 0.10396025852973352,
+   "lastYes": 0.0185,
+   "spread": 0.0010000000000000009,
+   "learning": true
+  },
+  "6884119": {
+   "question": "Jensen Huang divorce by December 31, 2026?",
+   "cluster": "politics",
+   "url": "https://polymarket.com/market/jensen-huang-divorce-in-2026",
+   "openedAt": "2026-11-12T21:59:56.133Z",
+   "lastAccrual": 1796503172520,
+   "position": {
+    "side": "NO",
+    "entry": 0.777191,
+    "margin": 100,
+    "leverage": 1,
+    "notional": 100,
+    "borrowed": 0,
+    "shares": 128.66849976389332,
+    "interest": 0,
+    "openedAt": 0,
+    "fees": 0,
+    "takerRate": 0.04,
+    "takerExponent": 1
+   },
+   "belief": 0.16676496264645857,
+   "beliefVariance": 0.17189943396095747,
+   "lastYes": 0.0405,
+   "spread": 0.006999999999999999,
+   "learning": true
+  },
+  "7287077": {
+   "question": "Jensen Huang announced resignation or removal again by December 31, 2026?",
+   "cluster": "tech",
+   "url": "https://polymarket.com/market/jensen-huang-announced-resignation-or-removal-again-by-december-31-2026",
+   "openedAt": "2026-12-03T18:28:06.862Z",
+   "lastAccrual": 1796503172520,
+   "position": {
+    "side": "NO",
+    "entry": 0.9409296875,
+    "margin": 96.87459951001789,
+    "leverage": 1,
+    "notional": 96.87459951001789,
+    "borrowed": 0,
+    "shares": 102.95625783410931,
+    "interest": 0,
+    "openedAt": 0,
+    "fees": 0,
+    "takerRate": 0.05,
+    "takerExponent": 1
+   },
+   "belief": 0.027822835745602882,
+   "beliefVariance": 0.11376551198837183,
+   "lastYes": 0.1665,
+   "spread": 0.010999999999999982,
+   "learning": true
+  }
+ },
+ "history": [
+  {
+   "id": "701502",
+   "openedAt": "2026-12-04T03:42:31.835Z",
+   "closedAt": "2026-12-04T19:03:42.428Z",
+   "market": "Will Bitcoin dip to $45,000 by December 31, 2026?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.6440596615212892,
+   "exitYes": 0.591,
+   "outcome": "CLOSED",
+   "margin": 96.36086115272698,
+   "pnl": -37.325430680567166,
+   "reason": "stop-loss: margin down 38.7% and thesis weakened",
+   "learning": true
+  },
+  {
+   "id": "7166321",
+   "openedAt": "2026-12-03T18:15:51.913Z",
+   "closedAt": "2026-12-04T03:42:32.647Z",
+   "market": "Chiefs vs. Rams",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.4924687499999999,
+   "exitYes": 0.745,
+   "outcome": "CLOSED",
+   "margin": 97.05626134461798,
+   "pnl": -49.65802100204333,
+   "reason": "stop-loss: margin down 51.2% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-03T15:56:30.980Z",
+   "closedAt": "2026-12-03T18:28:07.680Z",
+   "market": "Will Bitcoin dip to $50,000 November 30-December 6?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.7905835906084304,
+   "exitYes": 0.6985,
+   "outcome": "CLOSED",
+   "margin": 95.11172388058682,
+   "pnl": -59.754593464228684,
+   "reason": "stop-loss: margin down 62.8% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-03T17:07:23.047Z",
+   "closedAt": "2026-12-03T18:15:52.333Z",
+   "market": "Will Bitcoin dip to $50,000 by December 31, 2026?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.3934865113431504,
+   "exitYes": 0.7485,
+   "outcome": "CLOSED",
+   "margin": 97.84067161085163,
+   "pnl": -35.897441007514395,
+   "reason": "stop-loss: margin down 36.7% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-03T16:01:33.812Z",
+   "closedAt": "2026-12-03T17:07:23.216Z",
+   "market": "Counter-Strike: Aurora Gaming vs NIP (BO3) - PGL Major Singapore Stage 3",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.25239875,
+   "exitYes": 0.0005,
+   "outcome": "NO",
+   "margin": 95.07009556989112,
+   "pnl": 281.5961738545459,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-03T10:05:43.803Z",
+   "closedAt": "2026-12-03T16:02:44.846Z",
+   "market": "Will Bitcoin dip to $50,000 by December 31, 2026?",
+   "side": "YES",
+   "leverage": 1,
+   "entry": 0.6668552560958099,
+   "exitYes": 0.549,
+   "outcome": "CLOSED",
+   "margin": 95.39322131766706,
+   "pnl": -18.214653972415817,
+   "reason": "edge gone: fair 50.2% vs mark 54.0% — take the result",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-13T10:33:06.770Z",
+   "closedAt": "2026-12-03T14:55:42.293Z",
+   "market": "Will Anthropic's valuation hit (HIGH) $1.75T by December 31?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.599711,
+   "exitYes": 0.635,
+   "outcome": "CLOSED",
+   "margin": 98.94661602963447,
+   "pnl": -42.72956893001261,
+   "reason": "stop-loss: margin down 43.6% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-03T09:40:29.514Z",
+   "closedAt": "2026-12-03T10:00:43.812Z",
+   "market": "Will the price of Bitcoin be above $54,000 on December 3?",
+   "side": "YES",
+   "leverage": 1,
+   "entry": 0.5827281637495304,
+   "exitYes": 0.335,
+   "outcome": "CLOSED",
+   "margin": 95.8149963096223,
+   "pnl": -47.34711059049512,
+   "reason": "stop-loss: margin down 49.4% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-23T17:30:51.776Z",
+   "closedAt": "2026-12-03T09:35:27.117Z",
+   "market": "Will Bitcoin dip to $50,000 by December 31, 2026?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.7628213975,
+   "exitYes": 0.5165,
+   "outcome": "CLOSED",
+   "margin": 96.50900934064364,
+   "pnl": -35.71779151962388,
+   "reason": "stop-loss: margin down 37.0% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-01T08:40:37.624Z",
+   "closedAt": "2026-12-01T12:45:47.358Z",
+   "market": "Counter-Strike: TheMongolz vs Natus Vincere (BO3) - PGL Major Singapore Stage 2",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.71059875,
+   "exitYes": 0.775,
+   "outcome": "CLOSED",
+   "margin": 97.55023140018912,
+   "pnl": -68.54576885642416,
+   "reason": "stop-loss: margin down 70.3% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-01T06:40:38.218Z",
+   "closedAt": "2026-12-01T08:40:40.069Z",
+   "market": "Counter-Strike: 100 Thieves vs FlyQuest (BO3) - PGL Major Singapore Stage 2",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.33078874999999996,
+   "exitYes": 0.825,
+   "outcome": "CLOSED",
+   "margin": 42.229812188427246,
+   "pnl": -21.448508062161086,
+   "reason": "stop-loss: margin down 50.8% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-01T03:30:54.834Z",
+   "closedAt": "2026-12-01T06:40:38.832Z",
+   "market": "Counter-Strike: Nemiga vs MIBR (BO3) - PGL Major Singapore Stage 2",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.46234875000000003,
+   "exitYes": 0.785,
+   "outcome": "CLOSED",
+   "margin": 98.27927805756721,
+   "pnl": -55.43436037501521,
+   "reason": "stop-loss: margin down 56.4% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-12-01T02:25:29.541Z",
+   "closedAt": "2026-12-01T03:30:54.970Z",
+   "market": "Spurs vs. Bucks",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.8854687499999999,
+   "exitYes": 0.0005,
+   "outcome": "NO",
+   "margin": 98.13919597538441,
+   "pnl": 12.693846947230782,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-30T15:50:41.841Z",
+   "closedAt": "2026-12-01T02:25:30.966Z",
+   "market": "Panthers vs. Buccaneers",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.65158875,
+   "exitYes": 0.795,
+   "outcome": "CLOSED",
+   "margin": 98.73237249507673,
+   "pnl": -69.6619978475002,
+   "reason": "stop-loss: margin down 70.6% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-27T02:00:59.415Z",
+   "closedAt": "2026-11-30T15:52:21.081Z",
+   "market": "Will the average Ornn B200 rental price in March 2027 be above $8.00?",
+   "side": "YES",
+   "leverage": 1,
+   "entry": 0.7351163396471586,
+   "exitYes": 0.675,
+   "outcome": "CLOSED",
+   "margin": 99.06179705600138,
+   "pnl": -8.774858175853637,
+   "reason": "edge gone: fair 64.6% vs mark 67.0% — take the result",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-27T01:01:04.241Z",
+   "closedAt": "2026-11-27T02:00:59.863Z",
+   "market": "Spread: Cowboys (-8.5)",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.669991761095383,
+   "exitYes": 0.0005,
+   "outcome": "NO",
+   "margin": 98.58882090844425,
+   "pnl": 48.56048246098733,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-24T15:15:35.877Z",
+   "closedAt": "2026-11-27T01:01:04.597Z",
+   "market": "Yokohama: Ryo Ono vs Lennon Roark Jones",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.54246875,
+   "exitYes": 0.475,
+   "outcome": "NO",
+   "margin": 97.67181822693813,
+   "pnl": 82.37877128063833,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-24T11:30:50.120Z",
+   "closedAt": "2026-11-24T12:30:51.344Z",
+   "market": "Counter-Strike: PVISION vs FlyQuest (BO1) - PGL Major Singapore Stage 1",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.76814875,
+   "exitYes": 0.0005,
+   "outcome": "NO",
+   "margin": 97.3222843329177,
+   "pnl": 29.37490072781135,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-24T07:15:34.627Z",
+   "closedAt": "2026-11-24T08:15:43.711Z",
+   "market": "Counter-Strike: FaZe vs Wildcard (BO1) - PGL Major Singapore Stage 1",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.61183875,
+   "exitYes": 0.0005,
+   "outcome": "NO",
+   "margin": 83.30949533058366,
+   "pnl": 52.85300717613673,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-24T04:45:33.421Z",
+   "closedAt": "2026-11-24T05:45:37.587Z",
+   "market": "Ducks vs. Kraken",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.5615974302894438,
+   "exitYes": 0.0005,
+   "outcome": "NO",
+   "margin": 96.08358459120763,
+   "pnl": 75.00620216527159,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-24T02:15:35.007Z",
+   "closedAt": "2026-11-24T04:00:58.339Z",
+   "market": "Cavaliers vs. Bulls",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.83721875,
+   "exitYes": 0.0005,
+   "outcome": "NO",
+   "margin": 95.9705856863914,
+   "pnl": 18.659653646389188,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-23T15:01:01.303Z",
+   "closedAt": "2026-11-24T02:00:57.856Z",
+   "market": "Trail Blazers vs. 76ers",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.60213875,
+   "exitYes": 0.935,
+   "outcome": "CLOSED",
+   "margin": 66.18986481469905,
+   "pnl": -59.92842185462336,
+   "reason": "stop-loss: margin down 90.5% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-23T15:01:01.303Z",
+   "closedAt": "2026-11-23T17:30:52.162Z",
+   "market": "Will the price of Bitcoin be above $64,000 on November 23?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.8165742506392322,
+   "exitYes": 0.0005,
+   "outcome": "NO",
+   "margin": 96.28682352749776,
+   "pnl": 21.62875298268773,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-15T05:30:47.104Z",
+   "closedAt": "2026-11-23T14:15:38.190Z",
+   "market": "Will Jensen Huang rejoin NVIDIA by December 31, 2026?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.88332991,
+   "exitYes": 0.9985,
+   "outcome": "CLOSED",
+   "margin": 97.78973403524094,
+   "pnl": -97.68566063069701,
+   "reason": "stop-loss: margin down 99.9% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-14T21:01:01.696Z",
+   "closedAt": "2026-11-23T14:15:38.124Z",
+   "market": "Will there be no new be CEO of NVIDIA by December 31, 2028?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.902386312088214,
+   "exitYes": 0.9905,
+   "outcome": "CLOSED",
+   "margin": 98.2293234101258,
+   "pnl": -97.30084274650144,
+   "reason": "stop-loss: margin down 99.0% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-13T08:12:36.625Z",
+   "closedAt": "2026-11-22T11:37:08.387Z",
+   "market": "Louisiana-Lafayette Ragin' Cajuns vs. UNCW Seahawks",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.5324887500000001,
+   "exitYes": 0.495,
+   "outcome": "SPLIT",
+   "margin": 99.01467627120284,
+   "pnl": -6.041185027300671,
+   "reason": "market resolved",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-12T21:59:56.133Z",
+   "closedAt": "2026-11-15T05:30:47.661Z",
+   "market": "UFC 334: Josh Hokit vs. Ciryl Gane (Heavyweight, Main Card)",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.65158875,
+   "exitYes": 0.615,
+   "outcome": "CLOSED",
+   "margin": 100,
+   "pnl": -43.49791183472705,
+   "reason": "stop-loss: margin down 43.5% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-14T03:31:00.803Z",
+   "closedAt": "2026-11-14T21:01:02.368Z",
+   "market": "Will Bitcoin dip to $60,000 by December 31, 2026?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.54745625,
+   "exitYes": 0.63,
+   "outcome": "CLOSED",
+   "margin": 98.56963034046734,
+   "pnl": -36.68942299183841,
+   "reason": "stop-loss: margin down 37.2% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-13T13:46:35.195Z",
+   "closedAt": "2026-11-13T15:31:22.039Z",
+   "market": "Will Bitcoin dip to $67,500 in November?",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.40710624999999995,
+   "exitYes": 0.795,
+   "outcome": "CLOSED",
+   "margin": 59.8624699357565,
+   "pnl": -32.131213133615276,
+   "reason": "stop-loss: margin down 53.7% and thesis weakened",
+   "learning": true
+  },
+  {
+   "openedAt": "2026-11-12T21:59:56.133Z",
+   "closedAt": "2026-11-13T08:12:36.929Z",
+   "market": "Commanders vs. Giants",
+   "side": "NO",
+   "leverage": 1,
+   "entry": 0.5474632500000001,
+   "exitYes": 0.485,
+   "outcome": "YES",
+   "margin": 100,
+   "pnl": -100,
+   "reason": "market resolved",
+   "learning": true
+  }
+ ],
+ "log": [
+  {
+   "at": "2026-12-05T20:34:31.789Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-05T19:34:22.560Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-05T18:34:11.909Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-05T17:34:03.902Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T16:29:03.506Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-05T16:04:17.723Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1298 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-12-05T15:28:01.313Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-05T14:27:48.317Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T13:27:33.160Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T12:27:13.905Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T11:26:55.596Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T10:22:27.226Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T09:22:12.249Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T08:21:17.867Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T07:21:06.645Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T06:20:53.331Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T05:20:37.418Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T04:20:24.825Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T03:20:13.366Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T02:20:04.175Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-05T01:19:34.953Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-05T00:19:20.343Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T23:19:10.708Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-04T22:14:35.418Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T21:14:19.017Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-04T20:14:04.882Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-04T19:13:42.202Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-04T19:03:43.026Z",
+   "kind": "LEARN",
+   "text": "Will Kansas City Chiefs win the 2027 NFL AFC Championship? — NO 1x @ 83.7c · margin 95.93 · NO edge 1.2 pts · Kelly 7.1% × 0.25 · 1x (edge/vol 0.23)"
+  },
+  {
+   "at": "2026-12-04T19:03:42.448Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Will Bitcoin dip to $45,000 by December 31, 2026? — NO closed · -37.33 · stop-loss: margin down 38.7% and thesis weakened"
+  },
+  {
+   "at": "2026-12-04T18:13:29.802Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T17:13:18.637Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-04T16:13:06.922Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T16:03:42.683Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1281 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-12-04T15:12:19.000Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-04T14:12:13.025Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T13:12:05.711Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T12:12:05.501Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T11:07:24.222Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T10:05:33.947Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-04T09:05:17.836Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T08:05:06.909Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T07:04:58.467Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T06:03:07.574Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T05:02:57.724Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T04:47:55.746Z",
+   "kind": "HOLD-CHECK",
+   "text": "Chiefs vs. Rams — resolved YES: the exit made -49.66, holding would have made -97.06 (the exit saved 47.40; information only)"
+  },
+  {
+   "at": "2026-12-04T04:02:40.282Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T03:42:32.899Z",
+   "kind": "LEARN",
+   "text": "Will Bitcoin dip to $45,000 by December 31, 2026? — NO 1x @ 64.4c · margin 96.36 · NO edge 6.8 pts · Kelly 19.1% × 0.25 · 1x (edge/vol 1.37)"
+  },
+  {
+   "at": "2026-12-04T03:42:32.647Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Chiefs vs. Rams — NO closed · -49.66 · stop-loss: margin down 51.2% and thesis weakened"
+  },
+  {
+   "at": "2026-12-04T03:02:26.015Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T02:01:59.295Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T01:01:43.697Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-04T00:01:18.494Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-03T23:01:18.176Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-03T22:01:14.394Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-03T20:58:48.415Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-03T19:53:45.971Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-03T18:52:01.477Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-03T18:28:08.333Z",
+   "kind": "LEARN",
+   "text": "Jensen Huang announced resignation or removal again by December 31, 2026? — NO 1x @ 94.1c · margin 96.87 · NO edge 1.4 pts · Kelly 24.0% × 0.25 · 1x (edge/vol 0.28)"
+  },
+  {
+   "at": "2026-12-03T18:28:07.705Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Will Bitcoin dip to $50,000 November 30-December 6? — NO closed · -59.75 · stop-loss: margin down 62.8% and thesis weakened"
+  },
+  {
+   "at": "2026-12-03T18:15:52.522Z",
+   "kind": "LEARN",
+   "text": "Chiefs vs. Rams — NO 1x @ 49.2c · margin 97.06 · NO edge 3.5 pts · Kelly 6.8% × 0.25 · 1x (edge/vol 0.69)"
+  },
+  {
+   "at": "2026-12-03T18:15:52.333Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Will Bitcoin dip to $50,000 by December 31, 2026? — NO closed · -35.90 · stop-loss: margin down 36.7% and thesis weakened"
+  },
+  {
+   "at": "2026-12-03T17:50:45.337Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-03T17:07:23.990Z",
+   "kind": "LEARN",
+   "text": "Will Bitcoin dip to $50,000 by December 31, 2026? — NO 1x @ 39.3c · margin 97.84 · NO edge 3.2 pts · Kelly 5.4% × 0.25 · 1x (edge/vol 0.63)"
+  },
+  {
+   "at": "2026-12-03T17:07:23.216Z",
+   "kind": "SETTLE",
+   "text": "Counter-Strike: Aurora Gaming vs NIP (BO3) - PGL Major Singapore Stage 3 — NO resolved NO · +281.60 · market resolved"
+  },
+  {
+   "at": "2026-12-03T16:47:17.349Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-03T16:02:44.982Z",
+   "kind": "LEARN",
+   "text": "Counter-Strike: Aurora Gaming vs NIP (BO3) - PGL Major Singapore Stage 3 — NO 1x @ 25.2c · margin 95.07 · NO edge 3.1 pts · Kelly 5.8% × 0.25 · 1x (edge/vol 0.61)"
+  },
+  {
+   "at": "2026-12-03T16:02:44.846Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Will Bitcoin dip to $50,000 by December 31, 2026? — YES closed · -18.21 · edge gone: fair 50.2% vs mark 54.0% — take the result"
+  },
+  {
+   "at": "2026-12-03T16:02:44.206Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1310 resolved markets · evidence gate closed · 2 out-of-sample trades, mean -30.3% [-100.0%, 39.5%]"
+  },
+  {
+   "at": "2026-12-03T15:56:32.574Z",
+   "kind": "LEARN",
+   "text": "Will Bitcoin dip to $50,000 November 30-December 6? — NO 1x @ 79.1c · margin 95.11 · NO edge 2.4 pts · Kelly 10.9% × 0.25 · 1x (edge/vol 0.48)"
+  },
+  {
+   "at": "2026-12-03T15:46:30.623Z",
+   "kind": "INFO",
+   "text": "watching 14 markets"
+  },
+  {
+   "at": "2026-12-03T14:55:42.294Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Will Anthropic's valuation hit (HIGH) $1.75T by December 31? — NO closed · -42.73 · stop-loss: margin down 43.6% and thesis weakened"
+  },
+  {
+   "at": "2026-12-03T14:43:52.403Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-03T13:41:25.303Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-03T12:41:12.328Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-03T11:41:00.230Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-03T10:40:45.017Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-03T10:05:45.707Z",
+   "kind": "LEARN",
+   "text": "Will Bitcoin dip to $50,000 by December 31, 2026? — YES 1x @ 66.7c · margin 95.39 · YES edge 2.0 pts · Kelly 6.2% × 0.25 · 1x (edge/vol 0.39)"
+  },
+  {
+   "at": "2026-12-03T10:00:43.813Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Will the price of Bitcoin be above $54,000 on December 3? — YES closed · -47.35 · stop-loss: margin down 49.4% and thesis weakened"
+  },
+  {
+   "at": "2026-12-03T09:40:31.474Z",
+   "kind": "LEARN",
+   "text": "Will the price of Bitcoin be above $54,000 on December 3? — YES 1x @ 58.3c · margin 95.81 · YES edge 1.4 pts · Kelly 6.2% × 0.25 · 1x (edge/vol 0.29)"
+  },
+  {
+   "at": "2026-12-03T09:40:29.625Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-03T09:35:27.120Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Will Bitcoin dip to $50,000 by December 31, 2026? — NO closed · -35.72 · stop-loss: margin down 37.0% and thesis weakened"
+  },
+  {
+   "at": "2026-12-03T08:36:15.036Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-03T07:34:06.107Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-03T06:33:33.161Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-03T05:28:34.779Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-03T04:24:03.105Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-03T03:23:32.536Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-03T02:23:24.320Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-03T01:23:08.022Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-03T00:22:51.894Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T23:22:39.350Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T22:22:24.147Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T21:22:08.616Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T20:21:53.451Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T19:21:40.608Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T18:21:30.481Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T17:21:13.230Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T16:21:03.501Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T15:58:06.848Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1337 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-12-02T15:16:45.031Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T14:16:33.708Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T13:16:30.690Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T12:16:14.156Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T11:16:04.677Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T10:15:59.206Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T09:11:04.852Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-02T08:07:03.305Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-02T07:02:35.132Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-02T06:02:21.880Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-02T05:01:31.726Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-12-02T03:58:30.999Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-02T02:58:19.589Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-02T01:58:01.222Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-02T00:57:48.247Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T23:57:31.713Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T22:57:16.166Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T21:57:00.605Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T20:56:40.957Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T19:56:38.220Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T18:55:40.700Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T17:55:32.353Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T16:55:31.261Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T15:56:56.470Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1283 resolved markets · evidence gate closed · 67 out-of-sample trades, mean 8.2% [-13.8%, 30.7%]"
+  },
+  {
+   "at": "2026-12-01T15:50:39.675Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-01T14:45:48.129Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-01T13:40:39.662Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-01T12:45:48.114Z",
+   "kind": "LEARN",
+   "text": "Will Avengers: Doomsday be the top grossing movie of 2026? — NO 1x @ 86.5c · margin 96.78 · NO edge 2.3 pts · Kelly 17.2% × 0.25 · 1x (edge/vol 0.47)"
+  },
+  {
+   "at": "2026-12-01T12:45:47.358Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Counter-Strike: TheMongolz vs Natus Vincere (BO3) - PGL Major Singapore Stage 2 — NO closed · -68.55 · stop-loss: margin down 70.3% and thesis weakened"
+  },
+  {
+   "at": "2026-12-01T12:35:57.369Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-01T11:35:32.919Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-01T10:35:30.978Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-01T09:30:57.669Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-01T08:40:40.639Z",
+   "kind": "LEARN",
+   "text": "Counter-Strike: TheMongolz vs Natus Vincere (BO3) - PGL Major Singapore Stage 2 — NO 1x @ 71.1c · margin 97.55 · NO edge 3.2 pts · Kelly 11.0% × 0.25 · 1x (edge/vol 0.64)"
+  },
+  {
+   "at": "2026-12-01T08:40:40.069Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Counter-Strike: 100 Thieves vs FlyQuest (BO3) - PGL Major Singapore Stage 2 — NO closed · -21.45 · stop-loss: margin down 50.8% and thesis weakened"
+  },
+  {
+   "at": "2026-12-01T08:25:33.538Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-01T07:25:29.896Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-01T06:40:38.962Z",
+   "kind": "LEARN",
+   "text": "Counter-Strike: 100 Thieves vs FlyQuest (BO3) - PGL Major Singapore Stage 2 — NO 1x @ 33.1c · margin 42.23 · NO edge 1.2 pts · Kelly 1.7% × 0.25 · 1x (edge/vol 0.23)"
+  },
+  {
+   "at": "2026-12-01T06:40:38.832Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Counter-Strike: Nemiga vs MIBR (BO3) - PGL Major Singapore Stage 2 — NO closed · -55.43 · stop-loss: margin down 56.4% and thesis weakened"
+  },
+  {
+   "at": "2026-12-01T06:25:29.677Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-01T05:20:39.412Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-01T04:15:46.411Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-01T03:30:57.652Z",
+   "kind": "LEARN",
+   "text": "Counter-Strike: Nemiga vs MIBR (BO3) - PGL Major Singapore Stage 2 — NO 1x @ 46.2c · margin 98.28 · NO edge 2.5 pts · Kelly 4.7% × 0.25 · 1x (edge/vol 0.51)"
+  },
+  {
+   "at": "2026-12-01T03:30:54.970Z",
+   "kind": "SETTLE",
+   "text": "Spurs vs. Bucks — NO resolved NO · +12.69 · market resolved"
+  },
+  {
+   "at": "2026-12-01T03:15:44.921Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-12-01T02:25:31.246Z",
+   "kind": "LEARN",
+   "text": "Spurs vs. Bucks — NO 1x @ 88.5c · margin 98.14 · NO edge 1.3 pts · Kelly 11.0% × 0.25 · 1x (edge/vol 0.25)"
+  },
+  {
+   "at": "2026-12-01T02:25:30.966Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Panthers vs. Buccaneers — NO closed · -69.66 · stop-loss: margin down 70.6% and thesis weakened"
+  },
+  {
+   "at": "2026-12-01T02:15:40.921Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-12-01T01:15:39.345Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-12-01T00:15:37.178Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-30T23:10:38.992Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-30T22:05:33.664Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-30T21:05:32.057Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-30T20:05:29.262Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-30T18:50:43.072Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-30T17:45:45.870Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-30T16:40:38.202Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-30T15:52:21.624Z",
+   "kind": "LEARN",
+   "text": "Panthers vs. Buccaneers — NO 1x @ 65.2c · margin 98.73 · NO edge 3.4 pts · Kelly 9.7% × 0.25 · 1x (edge/vol 0.67)"
+  },
+  {
+   "at": "2026-11-30T15:52:21.081Z",
+   "kind": "LEARN-CLOSE",
+   "text": "Will the average Ornn B200 rental price in March 2027 be above $8.00? — YES closed · -8.77 · edge gone: fair 64.6% vs mark 67.0% — take the result"
+  },
+  {
+   "at": "2026-11-30T15:52:19.555Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1256 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-11-30T15:35:38.297Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-30T14:30:53.678Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-30T13:30:49.459Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-30T12:25:35.838Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-30T11:20:46.053Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-30T10:20:40.105Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-30T09:15:51.868Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-30T05:48:49.662Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-30T03:46:46.295Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-29T22:50:01.068Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-29T21:40:38.457Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-29T20:35:31.140Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-29T19:35:27.625Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-29T18:30:56.080Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-29T17:25:38.253Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T16:20:36.406Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T15:47:18.040Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1288 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-11-29T15:15:45.312Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-29T14:15:35.189Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T13:00:59.594Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-29T11:45:42.085Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-29T10:30:49.695Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T09:15:35.520Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T08:01:07.409Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T07:00:59.138Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T05:45:44.206Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T04:45:35.273Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T03:30:49.901Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T02:30:46.572Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T01:15:42.694Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-29T00:15:36.946Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T23:01:01.897Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T21:45:48.279Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T20:45:33.040Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T19:30:49.216Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T18:15:44.543Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T17:00:59.998Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T16:00:58.293Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-28T15:46:44.665Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1302 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-11-28T14:45:42.415Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T13:45:37.577Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T12:30:52.635Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T11:15:43.904Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T10:15:37.189Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-28T09:01:00.287Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T07:45:46.582Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T06:45:43.370Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T05:45:41.849Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T04:30:55.403Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T03:15:41.758Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T02:01:09.753Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T01:01:09.657Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-28T00:00:58.475Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T22:45:46.144Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T21:30:52.660Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T20:30:50.210Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T19:15:46.158Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T18:15:45.487Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T17:15:37.361Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T16:15:36.563Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T15:32:04.322Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1305 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-11-27T15:01:08.203Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T13:45:50.940Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-27T12:30:59.444Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-27T11:30:51.827Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-27T10:15:46.949Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-27T09:15:39.524Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-27T08:01:06.688Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-27T07:01:00.329Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-27T05:45:38.224Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-27T04:30:51.033Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-27T03:30:50.033Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-27T02:15:40.787Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-27T02:01:01.228Z",
+   "kind": "LEARN",
+   "text": "Will the average Ornn B200 rental price in March 2027 be above $8.00? — YES 1x @ 73.5c · margin 99.06 · YES edge 2.0 pts · Kelly 8.0% × 0.25 · 1x (edge/vol 0.40)"
+  },
+  {
+   "at": "2026-11-27T02:00:59.863Z",
+   "kind": "SETTLE",
+   "text": "Spread: Cowboys (-8.5) — NO resolved NO · +48.56 · market resolved"
+  },
+  {
+   "at": "2026-11-27T01:15:38.305Z",
+   "kind": "INFO",
+   "text": "watching 18 markets"
+  },
+  {
+   "at": "2026-11-27T01:01:05.321Z",
+   "kind": "LEARN",
+   "text": "Spread: Cowboys (-8.5) — NO 1x @ 67.0c · margin 98.59 · NO edge 1.6 pts · Kelly 6.5% × 0.25 · 1x (edge/vol 0.31)"
+  },
+  {
+   "at": "2026-11-27T01:01:04.597Z",
+   "kind": "SETTLE",
+   "text": "Yokohama: Ryo Ono vs Lennon Roark Jones — NO resolved NO · +82.38 · market resolved"
+  },
+  {
+   "at": "2026-11-27T00:15:37.033Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-26T23:01:01.730Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-26T22:00:56.516Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-26T20:45:40.027Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-26T19:45:37.846Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T18:45:36.486Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T17:30:53.293Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T16:15:38.422Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T15:17:26.673Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1332 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-11-26T15:01:02.760Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T13:45:48.063Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T12:30:59.549Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T11:15:39.214Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T10:01:01.461Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-26T09:01:00.479Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-26T07:45:39.517Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-26T06:45:38.306Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-26T05:45:37.499Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-26T04:45:36.443Z",
+   "kind": "INFO",
+   "text": "watching 13 markets"
+  },
+  {
+   "at": "2026-11-26T03:30:55.424Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-26T02:30:51.536Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T01:15:40.012Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-26T00:15:36.891Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T23:15:36.351Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T22:01:06.162Z",
+   "kind": "INFO",
+   "text": "watching 11 markets"
+  },
+  {
+   "at": "2026-11-25T21:00:58.924Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-25T20:00:56.788Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T18:45:39.494Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T17:45:33.617Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T16:30:50.728Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T15:30:49.667Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T15:17:16.735Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1285 resolved markets · evidence gate closed · 56 out-of-sample trades, mean 8.5% [-14.3%, 30.6%]"
+  },
+  {
+   "at": "2026-11-25T14:30:48.774Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-25T13:30:48.216Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T12:15:35.072Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T11:01:00.082Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T10:00:58.346Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T08:45:36.475Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-25T07:45:33.893Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-25T06:30:55.661Z",
+   "kind": "INFO",
+   "text": "watching 17 markets"
+  },
+  {
+   "at": "2026-11-25T05:30:49.178Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T04:30:44.920Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T03:15:35.076Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-25T02:15:34.365Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-25T01:01:07.422Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-25T00:01:04.615Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-24T22:45:37.566Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-24T21:30:50.886Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-24T20:30:49.454Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-24T19:15:45.591Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-24T18:15:35.937Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-24T17:15:33.500Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-24T16:01:01.657Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-24T15:16:49.408Z",
+   "kind": "LEARN",
+   "text": "Yokohama: Ryo Ono vs Lennon Roark Jones — NO 1x @ 54.2c · margin 97.67 · NO edge 2.4 pts · Kelly 5.2% × 0.25 · 1x (edge/vol 0.47)"
+  },
+  {
+   "at": "2026-11-24T15:16:49.407Z",
+   "kind": "INFO",
+   "text": "Yokohama: Ryo Ono vs Lennon Roark Jones: order book unavailable (HTTP 404), quote used"
+  },
+  {
+   "at": "2026-11-24T15:16:48.556Z",
+   "kind": "TRAIN",
+   "text": "retrained on 1294 resolved markets · evidence gate closed · 0 out-of-sample trades, mean 0.0% [0.0%, 0.0%]"
+  },
+  {
+   "at": "2026-11-24T15:01:00.099Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-24T14:00:59.187Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-24T13:00:57.533Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  },
+  {
+   "at": "2026-11-24T12:30:51.344Z",
+   "kind": "SETTLE",
+   "text": "Counter-Strike: PVISION vs FlyQuest (BO1) - PGL Major Singapore Stage 1 — NO resolved NO · +29.37 · market resolved"
+  },
+  {
+   "at": "2026-11-24T12:00:56.882Z",
+   "kind": "INFO",
+   "text": "watching 16 markets"
+  },
+  {
+   "at": "2026-11-24T11:30:53.058Z",
+   "kind": "LEARN",
+   "text": "Counter-Strike: PVISION vs FlyQuest (BO1) - PGL Major Singapore Stage 1 — NO 1x @ 76.8c · margin 97.32 · NO edge 1.3 pts · Kelly 7.0% × 0.25 · 1x (edge/vol 0.27)"
+  },
+  {
+   "at": "2026-11-24T10:45:47.043Z",
+   "kind": "INFO",
+   "text": "watching 15 markets"
+  }
+ ],
+ "model": {
+  "kind": "calib",
+  "a": -0.10191609525718608,
+  "b": 1.0631944142165226,
+  "cov": [
+   [
+    0.013924914712411527,
+    0.002963121355668908
+   ],
+   [
+    0.002963121355668908,
+    0.012194281299664026
+   ]
+  ],
+  "n": 2979,
+  "effectiveN": 495.9999999999967,
+  "source": "autopilot · 1298 resolved markets",
+  "trainedAt": 1796486590161,
+  "gate": {
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0,
+   "spread": 0.02,
+   "tradeHorizon": 7
+  },
+  "sampling": "event-cap-3"
+ },
+ "trainings": [
+  {
+   "at": "2026-12-05T16:03:10.161Z",
+   "markets": 1298,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-12-04T16:02:33.487Z",
+   "markets": 1281,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-12-03T16:01:33.812Z",
+   "markets": 1310,
+   "open": false,
+   "robust": false,
+   "meanReturn": -0.3027274860292737,
+   "ci": [
+    -1,
+    0.39454502794145263
+   ],
+   "trades": 2
+  },
+  {
+   "at": "2026-12-02T15:56:54.783Z",
+   "markets": 1337,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-12-01T15:55:33.099Z",
+   "markets": 1283,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0.08247836864248712,
+   "ci": [
+    -0.13788264456816035,
+    0.30684428167400996
+   ],
+   "trades": 67
+  },
+  {
+   "at": "2026-11-30T15:50:41.841Z",
+   "markets": 1256,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-29T15:45:40.461Z",
+   "markets": 1288,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-28T15:45:36.361Z",
+   "markets": 1302,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-27T15:30:54.943Z",
+   "markets": 1305,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-26T15:15:46.252Z",
+   "markets": 1332,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-25T15:15:38.453Z",
+   "markets": 1285,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0.08539087374813455,
+   "ci": [
+    -0.1425833005322883,
+    0.3063057123539513
+   ],
+   "trades": 56
+  },
+  {
+   "at": "2026-11-24T15:15:35.877Z",
+   "markets": 1294,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-23T15:01:01.303Z",
+   "markets": 1286,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-22T15:01:00.643Z",
+   "markets": 1300,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-21T15:00:54.049Z",
+   "markets": 1299,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-20T14:45:35.469Z",
+   "markets": 1326,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-19T14:30:56.355Z",
+   "markets": 1286,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0.1096983849526607,
+   "ci": [
+    -0.10995959932743492,
+    0.31967746366896405
+   ],
+   "trades": 58
+  },
+  {
+   "at": "2026-11-18T14:30:56.130Z",
+   "markets": 1296,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-17T14:15:43.264Z",
+   "markets": 1322,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-16T14:00:56.304Z",
+   "markets": 1298,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-15T14:00:53.748Z",
+   "markets": 1334,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-14T13:46:28.324Z",
+   "markets": 1330,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-13T22:00:57.839Z",
+   "markets": 816,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  },
+  {
+   "at": "2026-11-12T21:59:56.133Z",
+   "markets": 1278,
+   "open": false,
+   "robust": false,
+   "meanReturn": 0,
+   "ci": [
+    0,
+    0
+   ],
+   "trades": 0
+  }
+ ],
+ "lastTrainAttempt": 1796486590161,
+ "holdCheck": [
+  {
+   "id": "701502",
+   "question": "Will Bitcoin dip to $45,000 by December 31, 2026?",
+   "side": "NO",
+   "learning": true,
+   "closedAt": 1796411022428,
+   "endDate": "2027-01-01T05:00:00Z",
+   "margin": 96.36086115272698,
+   "actualPnl": -37.325430680567166,
+   "position": {
+    "side": "NO",
+    "shares": 149.6148057543607,
+    "borrowed": 0,
+    "interest": 0,
+    "margin": 96.36086115272698
+   },
+   "checkedAt": 0,
+   "outcome": null,
+   "holdPnl": null
+  },
+  {
+   "id": "7166321",
+   "question": "Chiefs vs. Rams",
+   "side": "NO",
+   "learning": true,
+   "closedAt": 1796355752647,
+   "endDate": "2026-12-04T01:15:00Z",
+   "margin": 97.05626134461798,
+   "actualPnl": -49.65802100204333,
+   "position": {
+    "side": "NO",
+    "shares": 197.08105609669244,
+    "borrowed": 0,
+    "interest": 0,
+    "margin": 97.05626134461798
+   },
+   "checkedAt": 1796359675681,
+   "outcome": "YES",
+   "holdPnl": -97.05626134461798
+  }
+ ]
+}
