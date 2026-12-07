@@ -56,6 +56,8 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
     // The cost stress (information only, never part of the gate): does an edge survive twice the costs?
     const stressed = gates.filter(g => g.costs2x);
     if (stressed.length) lines.push(`- Cost stress (2x fees, slippage and funding; information only): ${stressed.filter(g => g.costs2x.survives).length} of ${stressed.length} strategies still earn on unseen data${stressed.some(g => g.costs2x.survives) ? ` (${stressed.filter(g => g.costs2x.survives).map(g => `${g.tier} ${g.name} ${g.costs2x.meanR >= 0 ? '+' : ''}${g.costs2x.meanR.toFixed(2)}R`).join(', ')})` : ''}`);
+    const dc = exchange.model && exchange.model.dataCheck;
+    if (dc) lines.push(`- Data check (training bars, information only): ${dc.coins} coins, ${dc.bars} bars · ${dc.missing} missing hour(s)${dc.longestGap ? ` (longest gap ${dc.longestGap.hours} h on ${dc.longestGap.symbol})` : ''} · ${dc.jumps} suspected bad print(s) (a 10σ spike that undoes itself the next hour)${dc.flagged.length ? ` (${dc.flagged.filter(f => f.count).map(f => `${f.symbol} ${f.count}`).join(', ')})` : ''}${dc.backwards ? ` · ⚠ ${dc.backwards} timestamp(s) out of order` : ''} · ${dc.bigMoves ?? 0} real-looking 10σ moves kept`);
     // The deflated Sharpe ratio (information only, never part of the gate): luck charged for every trial.
     const deflated = gates.filter(g => g.dsr).sort((x, y) => y.dsr.probability - x.dsr.probability);
     if (deflated.length) {

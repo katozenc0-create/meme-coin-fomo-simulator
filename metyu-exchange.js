@@ -1009,6 +1009,54 @@
     return { trades: rs.length, weeks: groups.length, wins: rs.filter(r => r > 0).length, meanR: mean(rs), ci, ci95, tests, open: enough && ci[0] > 0 };
   }
 
+  // ---------- data check (information only): what a single bad print could do to a backtest ----------
+  /**
+   * Checks one coin's bars (oldest first, already normalised): missing bars (a gap longer than one
+   * interval), timestamps out of order, and SPIKES: a close beyond `sigmas` robust standard
+   * deviations of the bar-to-bar log return (median absolute deviation x 1.4826) that comes back
+   * at once (the next close undoes at least 75% of it). That is the mark of a bad print. A real
+   * crash also moves 10 sigma, since crypto has fat tails, but it does not undo itself an hour
+   * later; plain big moves are only counted. Flagged for a look, never removed.
+   */
+  function checkCandles(candles, { intervalMs = HOUR, sigmas = 10 } = {}) {
+    const result = { bars: candles.length, missing: 0, longestGapMs: 0, bigMoves: 0, jumps: [], backwards: 0 };
+    if (candles.length < 3) return result;
+    const returns = [];
+    for (let i = 1; i < candles.length; i += 1) {
+      const gap = candles[i].t - candles[i - 1].t;
+      if (gap <= 0) { result.backwards += 1; continue; }
+      if (gap > intervalMs) { result.missing += Math.round(gap / intervalMs) - 1; result.longestGapMs = Math.max(result.longestGapMs, gap - intervalMs); }
+      returns.push({ t: candles[i].t, r: Math.log(candles[i].c / candles[i - 1].c) });
+    }
+    const center = median(returns.map(x => x.r));
+    const spread = 1.4826 * median(returns.map(x => Math.abs(x.r - center)));
+    if (spread > 0) {
+      const big = x => Math.abs((x.r - center) / spread) > sigmas;
+      for (let i = 0; i < returns.length; i += 1) {
+        const x = returns[i];
+        if (!big(x)) continue;
+        result.bigMoves += 1;
+        const back = returns[i + 1];
+        if (back && big(back) && Math.sign(back.r) !== Math.sign(x.r) && Math.abs(x.r + back.r) <= .25 * Math.abs(x.r)) {
+          result.jumps.push({ t: x.t, sigmas: Math.round((x.r - center) / spread * 10) / 10 });
+          i += 1;                                                     // its return is the same event
+        }
+      }
+    }
+    return result;
+  }
+  /** The data check over every coin's training bars: totals and the coins worth a look. */
+  function dataCheck(candlesBySymbol, options = {}) {
+    const rows = Object.entries(candlesBySymbol).map(([symbol, candles]) => ({ symbol, ...checkCandles(candles, options) }));
+    const worst = rows.slice().sort((a, b) => b.longestGapMs - a.longestGapMs)[0];
+    return {
+      coins: rows.length, bars: rows.reduce((s, r) => s + r.bars, 0), missing: rows.reduce((s, r) => s + r.missing, 0),
+      longestGap: worst && worst.longestGapMs > 0 ? { symbol: worst.symbol, hours: Math.round(worst.longestGapMs / HOUR) } : null,
+      jumps: rows.reduce((s, r) => s + r.jumps.length, 0), bigMoves: rows.reduce((s, r) => s + r.bigMoves, 0), backwards: rows.reduce((s, r) => s + r.backwards, 0),
+      flagged: rows.filter(r => r.jumps.length || r.backwards).map(r => ({ symbol: r.symbol, jumps: r.jumps.slice(0, 3).map(j => ({ at: new Date(j.t).toISOString(), sigmas: j.sigmas })), count: r.jumps.length, backwards: r.backwards })).slice(0, 8)
+    };
+  }
+
   // ---------- the deflated Sharpe ratio (Bailey & Lopez de Prado 2014), information only ----------
   // Standard normal CDF (Abramowitz-Stegun 7.1.26 erf, |error| < 1.5e-7) and its inverse (Acklam).
   function normCdf(x) {
@@ -1263,7 +1311,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, checkCandles, dataCheck, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

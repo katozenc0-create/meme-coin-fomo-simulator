@@ -277,6 +277,27 @@ test('the deflated Sharpe ratio: luck is charged for every trial, information on
     /Deflated Sharpe \(information only; 48 trials charged, 0\.95 would be evidence\): 0 of 1 pass; best core trend 0\.71 \(Sharpe 0\.080 per trade vs 0\.050 expected from luck\)/);
 });
 
+test('the data check: missing bars and 10-sigma jumps in the training data are reported, never removed', () => {
+  const bars = Array.from({ length: 300 }, (_, i) => ({ t: i * H, o: 100, h: 101, l: 99, c: 100 * (1 + .002 * Math.sin(i)), v: 1 }));
+  assert.deepEqual(X.checkCandles(bars), { bars: 300, missing: 0, longestGapMs: 0, bigMoves: 0, jumps: [], backwards: 0 }, 'clean data');
+  const holed = bars.filter((_, i) => i < 100 || i > 104);                 // 5 hours missing
+  const spiked = holed.map((b, i) => (i === 200 ? { ...b, c: b.c * 1.5 } : b)); // one bad print, and back
+  const check = X.checkCandles(spiked);
+  assert.equal(check.missing, 5);
+  assert.equal(check.longestGapMs, 5 * H);
+  assert.deepEqual(check.jumps.map(j => j.t), [spiked[200].t], 'one bad print: the spike and its return are one event');
+  assert.ok(check.jumps[0].sigmas > 10);
+  assert.equal(check.bigMoves, 1);
+  const crash = holed.map((b, i) => (i >= 200 ? { ...b, c: b.c * .6 } : b));  // a real fall: it stays down
+  assert.deepEqual([X.checkCandles(crash).jumps.length, X.checkCandles(crash).bigMoves], [0, 1], 'a crash is a big move, not a bad print');
+  const all = X.dataCheck({ 'AAA-USD': bars, 'BBB-USD': spiked });
+  assert.deepEqual([all.coins, all.missing, all.jumps, all.longestGap.symbol, all.longestGap.hours], [2, 5, 1, 'BBB-USD', 5]);
+  assert.deepEqual(all.flagged.map(f => [f.symbol, f.count]), [['BBB-USD', 1]]);
+  const { report } = require('../scripts/daily-report.js');
+  const text = report({ exchange: { account: { equity: 1e4, bankroll: 1e4, peak: 1e4 }, positions: [], history: [], model: { strategies: {}, dataCheck: all } }, polymarket: null, now: 0 });
+  assert.match(text, /Data check \(training bars, information only\): 2 coins, 595 bars · 5 missing hour\(s\) \(longest gap 5 h on BBB-USD\) · 1 suspected bad print\(s\) \(a 10σ spike that undoes itself the next hour\) \(BBB-USD 1\) · 1 real-looking 10σ moves kept/);
+});
+
 // ---------- portfolio rules ----------
 test('admit enforces the kill-switch, position count, one per coin, cool-down, side risk, daily loss and margin', () => {
   const account = { cash: 10000, halted: false, day: '1970-01-01', dayStartEquity: 10000 };

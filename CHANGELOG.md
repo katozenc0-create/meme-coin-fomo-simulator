@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.36.0: the data check
+
+- Each training now checks the hourly bars it learned from: missing bars (the longest gap and its coin), timestamps out of order, and **suspected bad prints**: a close beyond 10 robust standard deviations (median absolute deviation) that the next close undoes by at least 75%. The daily report has a "Data check" line, and `model.dataCheck` is in the status.
+- Why not every 10σ move: crypto has fat tails. On the live data, 563 hourly moves were beyond 10σ, real ones such as the 3 Feb 2025 fall. Those are only counted. A spike that undoes itself an hour later is the mark of a bad print.
+- **Information only.** Nothing is removed, and nothing Metyu trades changes. From the owner's paper ("How to Build a One-Person Hedge Fund on Claude", Section IV-B).
+
 ## 2.35.0: the deflated Sharpe ratio
 
 - Training computes the **deflated Sharpe ratio** (Bailey & López de Prado 2014) of every strategy's unseen trades: the probability that its Sharpe ratio beats the best of N worthless trials. N is every parameter set tried in both tiers (48). The spread of the unseen Sharpe ratios across the tier's strategies stands in for the spread of the trials.
