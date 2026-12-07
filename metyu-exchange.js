@@ -943,7 +943,13 @@
    * enters at bar i+1's open; then replayPosition decides the exit on the bars after that. One
    * position at a time. Returns the trades with their R multiple (P&L / risk) after costs.
    */
-  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null, funding = null, profitLock = RULES.profitLock, events = true } = {}) {
+  /** Every cost (fee, slippage, funding) times `k`: the cost stress test asks whether an edge survives 2x costs. */
+  const COST_STRESS = 2;
+  function stressedCosts(costs = COSTS, k = COST_STRESS) {
+    return { ...costs, feeRate: costs.feeRate * k, slippage: costs.slippage * k, fundingPer8h: costs.fundingPer8h * k };
+  }
+
+  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null, funding = null, profitLock = RULES.profitLock, events = true, stress = null } = {}) {
     const strategy = STRATEGIES[strategyName];
     const context = marketContext(market, mood, funding);
     const tfMs = timeframeOf(strategyName) * HOUR;
@@ -962,7 +968,13 @@
       const result = replayPosition(position, candles.slice(i + 1, to), { costs, profitLock });
       if (!result.exit) break;                                          // still open at the end: not counted
       const outcome = settle(position, result.exit.price, result.exit.at, costs);
-      trades.push({ symbol, strategy: strategyName, side: signal.side, openedAt: next.t, closedAt: result.exit.at, entry: position.entry, exit: outcome.exitFill, reason: result.exit.reason, r: outcome.r });
+      const trade = { symbol, strategy: strategyName, side: signal.side, openedAt: next.t, closedAt: result.exit.at, entry: position.entry, exit: outcome.exitFill, reason: result.exit.reason, r: outcome.r };
+      // The cost stress (information only): the same trade, same exit, sized and settled at `stress` costs.
+      if (stress) {
+        const heavy = sizePosition({ side: signal.side, price: next.o, stop: signal.stop + shift, target: signal.target + shift, riskAmount: 100, maxMargin: 1e9, maxLeverage: 1, costs: stress });
+        trade.rStress = heavy ? settle({ ...heavy, openedAt: next.t }, result.exit.price, result.exit.at, stress).r : -1;
+      }
+      trades.push(trade);
       const exitIndex = candles.findIndex(candle => candle.t === result.exit.at);
       i = Math.max(i + 1, exitIndex + 1);
     }
@@ -1028,8 +1040,13 @@
         const score = rs.length >= 10 ? mean(rs) : -Infinity;
         if (!chosen || score > chosen.score) chosen = { params, score, inSample: rs.length };
       }
-      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood, funding: fundingOf(s.symbol), profitLock }));
+      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood, funding: fundingOf(s.symbol), profitLock, stress: stressedCosts(costOf(s.symbol)) }));
       const gate = evidenceOfTrades(outTrades, { tests });
+      // Information only, never part of the gate: the unseen trades again at 2x every cost.
+      if (outTrades.length) {
+        const heavy = evidenceOfTrades(outTrades.map(trade => ({ r: trade.rStress, openedAt: trade.openedAt })), { tests: 1 });
+        gate.costs2x = { meanR: heavy.meanR, ci95: heavy.ci95, survives: heavy.meanR > 0 };
+      }
       strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate };
     }
     const bars = series.reduce((sum, s) => sum + s.candles.length, 0);
@@ -1187,7 +1204,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

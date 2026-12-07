@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.34.0: the cost stress test (2x costs)
+
+- Training now also settles every unseen (out-of-sample) trade at **twice** its fees, slippage and funding: same entry, same exit, sized at the heavier costs. Each gate gets `costs2x` (mean R, weekly 95% interval, `survives`).
+- The daily report says how many strategies still earn at 2x costs, and adds it to "Closest to a gate". An edge that disappears when costs double is too thin to trust (Novy-Marx & Velikov 2016; the owner's paper "How to Build a One-Person Hedge Fund on Claude", Table IV, "Costs").
+- **Information only.** The gate, the risk rules and the costs Metyu trades with are unchanged.
+
 ## 2.33.5: the overview shows only the trading wallet
 
 - As the owner asked (4 Dec 2026), the Live Board's overview now shows only the wallet Metyu would trade with: the Fomo perps account on Hyperliquid.

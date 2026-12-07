@@ -223,6 +223,31 @@ test('backtest walks the same rules over history and train judges the gate only 
   assert.equal(X.evidence(Array(40).fill(0).map((_, i) => (i % 2 ? 1 : -1))).open, false, 'no edge');
 });
 
+test('the cost stress: unseen trades again at 2x costs, information only (the gate is unchanged)', () => {
+  const series = { 'AAA-USD': walk(1, .0015, .01, 1200), 'BBB-USD': walk(2, -.0012, .01, 1200), 'CCC-USD': walk(3, 0, .01, 1200) };
+  const heavy = X.stressedCosts(X.COSTS);
+  assert.deepEqual([heavy.feeRate, heavy.slippage, heavy.fundingPer8h], [X.COSTS.feeRate * 2, X.COSTS.slippage * 2, X.COSTS.fundingPer8h * 2]);
+  assert.equal(heavy.maintenance, X.COSTS.maintenance, 'only trading costs double');
+  const plain = X.backtest(series['AAA-USD'], 'trend', { stopAtr: 2, targetAtr: 3 }, { symbol: 'AAA-USD' });
+  const both = X.backtest(series['AAA-USD'], 'trend', { stopAtr: 2, targetAtr: 3 }, { symbol: 'AAA-USD', stress: heavy });
+  assert.deepEqual(both.map(t => t.r), plain.map(t => t.r), 'the stress changes no trade');
+  assert.ok(plain.every(t => !('rStress' in t)));
+  for (const t of both) assert.ok(t.rStress <= t.r + 1e-12, `2x costs never cost less: ${t.rStress} vs ${t.r}`);
+  assert.ok(both.some(t => t.rStress < t.r - 1e-9), 'and winners keep less (a stop-out is sized to 1R either way)');
+  const model = X.train(series, { now: 5 });
+  for (const s of Object.values(model.strategies)) {
+    if (!s.gate.trades) continue;
+    assert.ok(s.gate.costs2x.meanR < s.gate.meanR, 'the stressed mean is lower');
+    assert.equal(s.gate.costs2x.survives, s.gate.costs2x.meanR > 0);
+    assert.equal(s.gate.costs2x.ci95.length, 2);
+  }
+  const { report } = require('../scripts/daily-report.js');
+  const strategies = { trend: { gate: { open: false, weeks: 20, meanR: .3, ci: [-.1, .7], costs2x: { meanR: .12, ci95: [-.2, .4], survives: true } } }, breakout: { gate: { open: false, weeks: 20, meanR: -.1, ci: [-.5, .3], costs2x: { meanR: -.3, ci95: [-.6, 0], survives: false } } } };
+  const text = report({ exchange: { account: { equity: 1e4, bankroll: 1e4, peak: 1e4 }, positions: [], history: [], model: { strategies } }, polymarket: null, now: 0 });
+  assert.match(text, /Closest to a gate: core trend, mean 0\.30R.* · at 2x costs \+0\.12R/);
+  assert.match(text, /Cost stress \(2x fees, slippage and funding; information only\): 1 of 2 strategies still earn on unseen data \(core trend \+0\.12R\)/);
+});
+
 // ---------- portfolio rules ----------
 test('admit enforces the kill-switch, position count, one per coin, cool-down, side risk, daily loss and margin', () => {
   const account = { cash: 10000, halted: false, day: '1970-01-01', dayStartEquity: 10000 };

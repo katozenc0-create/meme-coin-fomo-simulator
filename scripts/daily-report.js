@@ -19,7 +19,7 @@ const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')
 
 function gatesOf(model) {
   if (!model || !model.strategies) return [];
-  const row = (tier, name, s) => ({ tier, name, open: !!s.gate.open, weeks: s.gate.weeks, meanR: s.gate.meanR, ci: s.gate.ci, learnable: s.learnable, demoted: !!s.demoted, leverage: s.leverage ? s.leverage.scale : 1 });
+  const row = (tier, name, s) => ({ tier, name, open: !!s.gate.open, weeks: s.gate.weeks, meanR: s.gate.meanR, ci: s.gate.ci, costs2x: s.gate.costs2x || null, learnable: s.learnable, demoted: !!s.demoted, leverage: s.leverage ? s.leverage.scale : 1 });
   return Object.entries(model.strategies).map(([name, s]) => row('core', name, s))
     .concat(model.satellite ? Object.entries(model.satellite.strategies).map(([name, s]) => row('satellite', name, s)) : []);
 }
@@ -52,7 +52,10 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
     const open = gates.filter(g => g.open && !g.demoted);
     lines.push(`- Evidence gates: ${open.length}/${gates.length} open${open.length ? ` (${open.map(g => `${g.tier} ${g.name} ${g.leverage}x`).join(', ')})` : ''}; learning: ${gates.filter(g => g.learnable).map(g => `${g.tier} ${g.name}`).join(', ') || 'none'}`);
     const best = gates.slice().sort((x, y) => y.ci[0] - x.ci[0])[0];
-    if (best) lines.push(`- Closest to a gate: ${best.tier} ${best.name}, mean ${best.meanR.toFixed(2)}R, gate interval [${best.ci[0].toFixed(2)}, ${best.ci[1].toFixed(2)}], ${best.weeks ?? '?'} weeks`);
+    if (best) lines.push(`- Closest to a gate: ${best.tier} ${best.name}, mean ${best.meanR.toFixed(2)}R, gate interval [${best.ci[0].toFixed(2)}, ${best.ci[1].toFixed(2)}], ${best.weeks ?? '?'} weeks${best.costs2x ? ` · at 2x costs ${best.costs2x.meanR >= 0 ? '+' : ''}${best.costs2x.meanR.toFixed(2)}R` : ''}`);
+    // The cost stress (information only, never part of the gate): does an edge survive twice the costs?
+    const stressed = gates.filter(g => g.costs2x);
+    if (stressed.length) lines.push(`- Cost stress (2x fees, slippage and funding; information only): ${stressed.filter(g => g.costs2x.survives).length} of ${stressed.length} strategies still earn on unseen data${stressed.some(g => g.costs2x.survives) ? ` (${stressed.filter(g => g.costs2x.survives).map(g => `${g.tier} ${g.name} ${g.costs2x.meanR >= 0 ? '+' : ''}${g.costs2x.meanR.toFixed(2)}R`).join(', ')})` : ''}`);
     const f = exchange.forward && exchange.forward.gated;
     // Profit taken or given back: trades whose best close was 0.5R+ in profit, and how they ended.
     const peaked = (exchange.history || []).filter(trade => Number.isFinite(trade.peakR) && trade.peakR >= .5);
