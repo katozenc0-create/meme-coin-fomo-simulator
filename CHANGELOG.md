@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.36.0: the data check
+
+- Each training now checks the hourly bars it learned from: missing bars (the longest gap and its coin), timestamps out of order, and **suspected bad prints**: a close beyond 10 robust standard deviations (median absolute deviation) that the next close undoes by at least 75%. The daily report has a "Data check" line, and `model.dataCheck` is in the status.
+- Why not every 10σ move: crypto has fat tails. On the live data, 563 hourly moves were beyond 10σ, real ones such as the 3 Feb 2025 fall. Those are only counted. A spike that undoes itself an hour later is the mark of a bad print.
+- **Information only.** Nothing is removed, and nothing Metyu trades changes. From the owner's paper ("How to Build a One-Person Hedge Fund on Claude", Section IV-B).
+
+## 2.35.0: the deflated Sharpe ratio
+
+- Training computes the **deflated Sharpe ratio** (Bailey & López de Prado 2014) of every strategy's unseen trades: the probability that its Sharpe ratio beats the best of N worthless trials. N is every parameter set tried in both tiers (48). The spread of the unseen Sharpe ratios across the tier's strategies stands in for the spread of the trials.
+- The daily report shows how many pass (0.95 would be evidence) and the best one. From the owner's paper ("How to Build a One-Person Hedge Fund on Claude", Table IV, "Selection bias").
+- **Information only.** The gate (weekly block bootstrap, corrected for 18 tests) is unchanged. Per-trade Sharpe ratios ignore that trades of one week move together, so this figure is, if anything, optimistic.
+
+## 2.34.0: the cost stress test (2x costs)
+
+- Training now also settles every unseen (out-of-sample) trade at **twice** its fees, slippage and funding: same entry, same exit, sized at the heavier costs. Each gate gets `costs2x` (mean R, weekly 95% interval, `survives`).
+- The daily report says how many strategies still earn at 2x costs, and adds it to "Closest to a gate". An edge that disappears when costs double is too thin to trust (Novy-Marx & Velikov 2016; the owner's paper "How to Build a One-Person Hedge Fund on Claude", Table IV, "Costs").
+- **Information only.** The gate, the risk rules and the costs Metyu trades with are unchanged.
+
 ## 2.33.5: the overview shows only the trading wallet
 
 - As the owner asked (4 Dec 2026), the Live Board's overview now shows only the wallet Metyu would trade with: the Fomo perps account on Hyperliquid.

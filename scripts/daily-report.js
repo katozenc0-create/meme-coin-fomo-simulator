@@ -19,7 +19,7 @@ const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')
 
 function gatesOf(model) {
   if (!model || !model.strategies) return [];
-  const row = (tier, name, s) => ({ tier, name, open: !!s.gate.open, weeks: s.gate.weeks, meanR: s.gate.meanR, ci: s.gate.ci, learnable: s.learnable, demoted: !!s.demoted, leverage: s.leverage ? s.leverage.scale : 1 });
+  const row = (tier, name, s) => ({ tier, name, open: !!s.gate.open, dsr: s.gate.dsr || null, weeks: s.gate.weeks, meanR: s.gate.meanR, ci: s.gate.ci, costs2x: s.gate.costs2x || null, learnable: s.learnable, demoted: !!s.demoted, leverage: s.leverage ? s.leverage.scale : 1 });
   return Object.entries(model.strategies).map(([name, s]) => row('core', name, s))
     .concat(model.satellite ? Object.entries(model.satellite.strategies).map(([name, s]) => row('satellite', name, s)) : []);
 }
@@ -52,7 +52,18 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
     const open = gates.filter(g => g.open && !g.demoted);
     lines.push(`- Evidence gates: ${open.length}/${gates.length} open${open.length ? ` (${open.map(g => `${g.tier} ${g.name} ${g.leverage}x`).join(', ')})` : ''}; learning: ${gates.filter(g => g.learnable).map(g => `${g.tier} ${g.name}`).join(', ') || 'none'}`);
     const best = gates.slice().sort((x, y) => y.ci[0] - x.ci[0])[0];
-    if (best) lines.push(`- Closest to a gate: ${best.tier} ${best.name}, mean ${best.meanR.toFixed(2)}R, gate interval [${best.ci[0].toFixed(2)}, ${best.ci[1].toFixed(2)}], ${best.weeks ?? '?'} weeks`);
+    if (best) lines.push(`- Closest to a gate: ${best.tier} ${best.name}, mean ${best.meanR.toFixed(2)}R, gate interval [${best.ci[0].toFixed(2)}, ${best.ci[1].toFixed(2)}], ${best.weeks ?? '?'} weeks${best.costs2x ? ` · at 2x costs ${best.costs2x.meanR >= 0 ? '+' : ''}${best.costs2x.meanR.toFixed(2)}R` : ''}`);
+    // The cost stress (information only, never part of the gate): does an edge survive twice the costs?
+    const stressed = gates.filter(g => g.costs2x);
+    if (stressed.length) lines.push(`- Cost stress (2x fees, slippage and funding; information only): ${stressed.filter(g => g.costs2x.survives).length} of ${stressed.length} strategies still earn on unseen data${stressed.some(g => g.costs2x.survives) ? ` (${stressed.filter(g => g.costs2x.survives).map(g => `${g.tier} ${g.name} ${g.costs2x.meanR >= 0 ? '+' : ''}${g.costs2x.meanR.toFixed(2)}R`).join(', ')})` : ''}`);
+    const dc = exchange.model && exchange.model.dataCheck;
+    if (dc) lines.push(`- Data check (training bars, information only): ${dc.coins} coins, ${dc.bars} bars · ${dc.missing} missing hour(s)${dc.longestGap ? ` (longest gap ${dc.longestGap.hours} h on ${dc.longestGap.symbol})` : ''} · ${dc.jumps} suspected bad print(s) (a 10σ spike that undoes itself the next hour)${dc.flagged.length ? ` (${dc.flagged.filter(f => f.count).map(f => `${f.symbol} ${f.count}`).join(', ')})` : ''}${dc.backwards ? ` · ⚠ ${dc.backwards} timestamp(s) out of order` : ''} · ${dc.bigMoves ?? 0} real-looking 10σ moves kept`);
+    // The deflated Sharpe ratio (information only, never part of the gate): luck charged for every trial.
+    const deflated = gates.filter(g => g.dsr).sort((x, y) => y.dsr.probability - x.dsr.probability);
+    if (deflated.length) {
+      const top = deflated[0];
+      lines.push(`- Deflated Sharpe (information only; ${top.dsr.trials} trials charged, 0.95 would be evidence): ${deflated.filter(g => g.dsr.passes).length} of ${deflated.length} pass; best ${top.tier} ${top.name} ${top.dsr.probability.toFixed(2)} (Sharpe ${top.dsr.sharpe.toFixed(3)} per trade vs ${top.dsr.sr0.toFixed(3)} expected from luck)`);
+    }
     const f = exchange.forward && exchange.forward.gated;
     // Profit taken or given back: trades whose best close was 0.5R+ in profit, and how they ended.
     const peaked = (exchange.history || []).filter(trade => Number.isFinite(trade.peakR) && trade.peakR >= .5);

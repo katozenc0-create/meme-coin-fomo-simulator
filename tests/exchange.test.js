@@ -223,6 +223,81 @@ test('backtest walks the same rules over history and train judges the gate only 
   assert.equal(X.evidence(Array(40).fill(0).map((_, i) => (i % 2 ? 1 : -1))).open, false, 'no edge');
 });
 
+test('the cost stress: unseen trades again at 2x costs, information only (the gate is unchanged)', () => {
+  const series = { 'AAA-USD': walk(1, .0015, .01, 1200), 'BBB-USD': walk(2, -.0012, .01, 1200), 'CCC-USD': walk(3, 0, .01, 1200) };
+  const heavy = X.stressedCosts(X.COSTS);
+  assert.deepEqual([heavy.feeRate, heavy.slippage, heavy.fundingPer8h], [X.COSTS.feeRate * 2, X.COSTS.slippage * 2, X.COSTS.fundingPer8h * 2]);
+  assert.equal(heavy.maintenance, X.COSTS.maintenance, 'only trading costs double');
+  const plain = X.backtest(series['AAA-USD'], 'trend', { stopAtr: 2, targetAtr: 3 }, { symbol: 'AAA-USD' });
+  const both = X.backtest(series['AAA-USD'], 'trend', { stopAtr: 2, targetAtr: 3 }, { symbol: 'AAA-USD', stress: heavy });
+  assert.deepEqual(both.map(t => t.r), plain.map(t => t.r), 'the stress changes no trade');
+  assert.ok(plain.every(t => !('rStress' in t)));
+  for (const t of both) assert.ok(t.rStress <= t.r + 1e-12, `2x costs never cost less: ${t.rStress} vs ${t.r}`);
+  assert.ok(both.some(t => t.rStress < t.r - 1e-9), 'and winners keep less (a stop-out is sized to 1R either way)');
+  const model = X.train(series, { now: 5 });
+  for (const s of Object.values(model.strategies)) {
+    if (!s.gate.trades) continue;
+    assert.ok(s.gate.costs2x.meanR < s.gate.meanR, 'the stressed mean is lower');
+    assert.equal(s.gate.costs2x.survives, s.gate.costs2x.meanR > 0);
+    assert.equal(s.gate.costs2x.ci95.length, 2);
+  }
+  const { report } = require('../scripts/daily-report.js');
+  const strategies = { trend: { gate: { open: false, weeks: 20, meanR: .3, ci: [-.1, .7], costs2x: { meanR: .12, ci95: [-.2, .4], survives: true } } }, breakout: { gate: { open: false, weeks: 20, meanR: -.1, ci: [-.5, .3], costs2x: { meanR: -.3, ci95: [-.6, 0], survives: false } } } };
+  const text = report({ exchange: { account: { equity: 1e4, bankroll: 1e4, peak: 1e4 }, positions: [], history: [], model: { strategies } }, polymarket: null, now: 0 });
+  assert.match(text, /Closest to a gate: core trend, mean 0\.30R.* · at 2x costs \+0\.12R/);
+  assert.match(text, /Cost stress \(2x fees, slippage and funding; information only\): 1 of 2 strategies still earn on unseen data \(core trend \+0\.12R\)/);
+});
+
+test('the deflated Sharpe ratio: luck is charged for every trial, information only', () => {
+  // The normal distribution, checked against known values.
+  close(X.normCdf(0), .5, 1e-7); close(X.normCdf(1.959964), .975, 1e-6); close(X.normCdf(-1), .158655, 1e-6);
+  close(X.normInv(.975), 1.959964, 1e-6); close(X.normInv(.5), 0, 1e-9); close(X.normInv(.001), -3.090232, 1e-5);
+  // The paper's eq. (3): the best of N = 1,000 worthless strategies (unit spread) reaches about 3.25.
+  const expectedMax = N => (1 - .5772156649) * X.normInv(1 - 1 / N) + .5772156649 * X.normInv(1 - 1 / (N * Math.E));
+  close(expectedMax(1000), 3.25, .01);
+  const strong = Array.from({ length: 400 }, (_, i) => .5 + (i % 2 ? .3 : -.3));
+  const noise = Array.from({ length: 400 }, (_, i) => (i % 2 ? 1 : -1));
+  const d = X.deflatedSharpe(strong, { trials: 48, srVariance: .01 });
+  assert.ok(d.passes && d.probability > .99, 'a steady edge passes');
+  assert.ok(X.deflatedSharpe(noise, { trials: 48, srVariance: .01 }).probability < .05, 'a zero mean does not');
+  const weak = Array.from({ length: 200 }, (_, i) => .1 + (i % 2 ? 1 : -1));
+  assert.ok(X.deflatedSharpe(weak, { trials: 1000, srVariance: .01 }).probability < X.deflatedSharpe(weak, { trials: 10, srVariance: .01 }).probability, 'more trials, a higher bar');
+  assert.equal(X.deflatedSharpe([1, 1], { trials: 48, srVariance: .01 }), null, 'too few trades');
+  assert.equal(X.trialsTried(), Object.values(X.STRATEGIES).reduce((n, s) => n + s.grid.length, 0) * 2);
+  // Training adds it to every gate that has trades, and opens nothing with it.
+  const series = { 'AAA-USD': walk(1, .0015, .01, 1200), 'BBB-USD': walk(2, -.0012, .01, 1200), 'CCC-USD': walk(3, 0, .01, 1200) };
+  const model = X.train(series, { now: 5 });
+  for (const s of Object.values(model.strategies)) {
+    assert.ok(!('unseen' in s), 'the raw trades are not kept in the model');
+    if (s.gate.trades >= 3) assert.ok(s.gate.dsr.probability >= 0 && s.gate.dsr.probability <= 1 && s.gate.dsr.trials === X.trialsTried());
+  }
+  const { report } = require('../scripts/daily-report.js');
+  const strategies = { trend: { gate: { open: false, weeks: 20, meanR: .3, ci: [-.1, .7], dsr: { sharpe: .08, sr0: .05, probability: .71, trials: 48, passes: false } } } };
+  assert.match(report({ exchange: { account: { equity: 1e4, bankroll: 1e4, peak: 1e4 }, positions: [], history: [], model: { strategies } }, polymarket: null, now: 0 }),
+    /Deflated Sharpe \(information only; 48 trials charged, 0\.95 would be evidence\): 0 of 1 pass; best core trend 0\.71 \(Sharpe 0\.080 per trade vs 0\.050 expected from luck\)/);
+});
+
+test('the data check: missing bars and 10-sigma jumps in the training data are reported, never removed', () => {
+  const bars = Array.from({ length: 300 }, (_, i) => ({ t: i * H, o: 100, h: 101, l: 99, c: 100 * (1 + .002 * Math.sin(i)), v: 1 }));
+  assert.deepEqual(X.checkCandles(bars), { bars: 300, missing: 0, longestGapMs: 0, bigMoves: 0, jumps: [], backwards: 0 }, 'clean data');
+  const holed = bars.filter((_, i) => i < 100 || i > 104);                 // 5 hours missing
+  const spiked = holed.map((b, i) => (i === 200 ? { ...b, c: b.c * 1.5 } : b)); // one bad print, and back
+  const check = X.checkCandles(spiked);
+  assert.equal(check.missing, 5);
+  assert.equal(check.longestGapMs, 5 * H);
+  assert.deepEqual(check.jumps.map(j => j.t), [spiked[200].t], 'one bad print: the spike and its return are one event');
+  assert.ok(check.jumps[0].sigmas > 10);
+  assert.equal(check.bigMoves, 1);
+  const crash = holed.map((b, i) => (i >= 200 ? { ...b, c: b.c * .6 } : b));  // a real fall: it stays down
+  assert.deepEqual([X.checkCandles(crash).jumps.length, X.checkCandles(crash).bigMoves], [0, 1], 'a crash is a big move, not a bad print');
+  const all = X.dataCheck({ 'AAA-USD': bars, 'BBB-USD': spiked });
+  assert.deepEqual([all.coins, all.missing, all.jumps, all.longestGap.symbol, all.longestGap.hours], [2, 5, 1, 'BBB-USD', 5]);
+  assert.deepEqual(all.flagged.map(f => [f.symbol, f.count]), [['BBB-USD', 1]]);
+  const { report } = require('../scripts/daily-report.js');
+  const text = report({ exchange: { account: { equity: 1e4, bankroll: 1e4, peak: 1e4 }, positions: [], history: [], model: { strategies: {}, dataCheck: all } }, polymarket: null, now: 0 });
+  assert.match(text, /Data check \(training bars, information only\): 2 coins, 595 bars · 5 missing hour\(s\) \(longest gap 5 h on BBB-USD\) · 1 suspected bad print\(s\) \(a 10σ spike that undoes itself the next hour\) \(BBB-USD 1\) · 1 real-looking 10σ moves kept/);
+});
+
 // ---------- portfolio rules ----------
 test('admit enforces the kill-switch, position count, one per coin, cool-down, side risk, daily loss and margin', () => {
   const account = { cash: 10000, halted: false, day: '1970-01-01', dayStartEquity: 10000 };

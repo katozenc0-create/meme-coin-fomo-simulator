@@ -943,7 +943,13 @@
    * enters at bar i+1's open; then replayPosition decides the exit on the bars after that. One
    * position at a time. Returns the trades with their R multiple (P&L / risk) after costs.
    */
-  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null, funding = null, profitLock = RULES.profitLock, events = true } = {}) {
+  /** Every cost (fee, slippage, funding) times `k`: the cost stress test asks whether an edge survives 2x costs. */
+  const COST_STRESS = 2;
+  function stressedCosts(costs = COSTS, k = COST_STRESS) {
+    return { ...costs, feeRate: costs.feeRate * k, slippage: costs.slippage * k, fundingPer8h: costs.fundingPer8h * k };
+  }
+
+  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null, funding = null, profitLock = RULES.profitLock, events = true, stress = null } = {}) {
     const strategy = STRATEGIES[strategyName];
     const context = marketContext(market, mood, funding);
     const tfMs = timeframeOf(strategyName) * HOUR;
@@ -962,7 +968,13 @@
       const result = replayPosition(position, candles.slice(i + 1, to), { costs, profitLock });
       if (!result.exit) break;                                          // still open at the end: not counted
       const outcome = settle(position, result.exit.price, result.exit.at, costs);
-      trades.push({ symbol, strategy: strategyName, side: signal.side, openedAt: next.t, closedAt: result.exit.at, entry: position.entry, exit: outcome.exitFill, reason: result.exit.reason, r: outcome.r });
+      const trade = { symbol, strategy: strategyName, side: signal.side, openedAt: next.t, closedAt: result.exit.at, entry: position.entry, exit: outcome.exitFill, reason: result.exit.reason, r: outcome.r };
+      // The cost stress (information only): the same trade, same exit, sized and settled at `stress` costs.
+      if (stress) {
+        const heavy = sizePosition({ side: signal.side, price: next.o, stop: signal.stop + shift, target: signal.target + shift, riskAmount: 100, maxMargin: 1e9, maxLeverage: 1, costs: stress });
+        trade.rStress = heavy ? settle({ ...heavy, openedAt: next.t }, result.exit.price, result.exit.at, stress).r : -1;
+      }
+      trades.push(trade);
       const exitIndex = candles.findIndex(candle => candle.t === result.exit.at);
       i = Math.max(i + 1, exitIndex + 1);
     }
@@ -997,6 +1009,104 @@
     return { trades: rs.length, weeks: groups.length, wins: rs.filter(r => r > 0).length, meanR: mean(rs), ci, ci95, tests, open: enough && ci[0] > 0 };
   }
 
+  // ---------- data check (information only): what a single bad print could do to a backtest ----------
+  /**
+   * Checks one coin's bars (oldest first, already normalised): missing bars (a gap longer than one
+   * interval), timestamps out of order, and SPIKES: a close beyond `sigmas` robust standard
+   * deviations of the bar-to-bar log return (median absolute deviation x 1.4826) that comes back
+   * at once (the next close undoes at least 75% of it). That is the mark of a bad print. A real
+   * crash also moves 10 sigma, since crypto has fat tails, but it does not undo itself an hour
+   * later; plain big moves are only counted. Flagged for a look, never removed.
+   */
+  function checkCandles(candles, { intervalMs = HOUR, sigmas = 10 } = {}) {
+    const result = { bars: candles.length, missing: 0, longestGapMs: 0, bigMoves: 0, jumps: [], backwards: 0 };
+    if (candles.length < 3) return result;
+    const returns = [];
+    for (let i = 1; i < candles.length; i += 1) {
+      const gap = candles[i].t - candles[i - 1].t;
+      if (gap <= 0) { result.backwards += 1; continue; }
+      if (gap > intervalMs) { result.missing += Math.round(gap / intervalMs) - 1; result.longestGapMs = Math.max(result.longestGapMs, gap - intervalMs); }
+      returns.push({ t: candles[i].t, r: Math.log(candles[i].c / candles[i - 1].c) });
+    }
+    const center = median(returns.map(x => x.r));
+    const spread = 1.4826 * median(returns.map(x => Math.abs(x.r - center)));
+    if (spread > 0) {
+      const big = x => Math.abs((x.r - center) / spread) > sigmas;
+      for (let i = 0; i < returns.length; i += 1) {
+        const x = returns[i];
+        if (!big(x)) continue;
+        result.bigMoves += 1;
+        const back = returns[i + 1];
+        if (back && big(back) && Math.sign(back.r) !== Math.sign(x.r) && Math.abs(x.r + back.r) <= .25 * Math.abs(x.r)) {
+          result.jumps.push({ t: x.t, sigmas: Math.round((x.r - center) / spread * 10) / 10 });
+          i += 1;                                                     // its return is the same event
+        }
+      }
+    }
+    return result;
+  }
+  /** The data check over every coin's training bars: totals and the coins worth a look. */
+  function dataCheck(candlesBySymbol, options = {}) {
+    const rows = Object.entries(candlesBySymbol).map(([symbol, candles]) => ({ symbol, ...checkCandles(candles, options) }));
+    const worst = rows.slice().sort((a, b) => b.longestGapMs - a.longestGapMs)[0];
+    return {
+      coins: rows.length, bars: rows.reduce((s, r) => s + r.bars, 0), missing: rows.reduce((s, r) => s + r.missing, 0),
+      longestGap: worst && worst.longestGapMs > 0 ? { symbol: worst.symbol, hours: Math.round(worst.longestGapMs / HOUR) } : null,
+      jumps: rows.reduce((s, r) => s + r.jumps.length, 0), bigMoves: rows.reduce((s, r) => s + r.bigMoves, 0), backwards: rows.reduce((s, r) => s + r.backwards, 0),
+      flagged: rows.filter(r => r.jumps.length || r.backwards).map(r => ({ symbol: r.symbol, jumps: r.jumps.slice(0, 3).map(j => ({ at: new Date(j.t).toISOString(), sigmas: j.sigmas })), count: r.jumps.length, backwards: r.backwards })).slice(0, 8)
+    };
+  }
+
+  // ---------- the deflated Sharpe ratio (Bailey & Lopez de Prado 2014), information only ----------
+  // Standard normal CDF (Abramowitz-Stegun 7.1.26 erf, |error| < 1.5e-7) and its inverse (Acklam).
+  function normCdf(x) {
+    const z = Math.abs(x) / Math.SQRT2;
+    const t = 1 / (1 + .3275911 * z);
+    const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z);
+    return x >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+  }
+  function normInv(p) {
+    if (!(p > 0 && p < 1)) return p <= 0 ? -Infinity : Infinity;
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    const c = [-.007784894002430293, -.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    const d = [.007784695709041462, .3224671290700398, 2.445134137142996, 3.754408661907416];
+    const lo = .02425;
+    if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p > 1 - lo) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    const q = p - .5; const r = q * q;
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  /** The Sharpe ratio per trade (mean R / standard deviation) with the skewness and (non-excess) kurtosis. */
+  function sharpeOf(rs) {
+    const n = rs.length;
+    if (n < 3) return null;
+    const m = mean(rs);
+    const sd = Math.sqrt(rs.reduce((s, r) => s + (r - m) ** 2, 0) / (n - 1));
+    if (!(sd > 0)) return null;
+    const m2 = rs.reduce((s, r) => s + (r - m) ** 2, 0) / n;
+    const skew = rs.reduce((s, r) => s + (r - m) ** 3, 0) / n / m2 ** 1.5;
+    const kurt = rs.reduce((s, r) => s + (r - m) ** 4, 0) / n / m2 ** 2;
+    return { sharpe: m / sd, skew, kurt, n };
+  }
+  /**
+   * The probability that the true Sharpe ratio beats the best of `trials` worthless strategies, whose
+   * Sharpe ratios spread with `srVariance`. 0.95 or more would be evidence; most are far below.
+   * It charges every trial, so a search that tried many ideas must clear a higher bar.
+   */
+  const EULER_GAMMA = .5772156649;
+  function deflatedSharpe(rs, { trials, srVariance }) {
+    const s = sharpeOf(rs);
+    if (!s || !(trials >= 2) || !(srVariance >= 0)) return null;
+    const sr0 = Math.sqrt(srVariance) * ((1 - EULER_GAMMA) * normInv(1 - 1 / trials) + EULER_GAMMA * normInv(1 - 1 / (trials * Math.E)));
+    const denominator = 1 - s.skew * s.sharpe + (s.kurt - 1) / 4 * s.sharpe ** 2;
+    if (!(denominator > 0)) return null;
+    const probability = normCdf((s.sharpe - sr0) * Math.sqrt(s.n - 1) / Math.sqrt(denominator));
+    return { sharpe: s.sharpe, sr0, probability, trials, passes: probability >= .95 };
+  }
+  /** Every parameter set the training tries, in both tiers: the N the deflated Sharpe ratio charges for. */
+  const trialsTried = () => Object.values(STRATEGIES).reduce((n, strategy) => n + strategy.grid.length, 0) * 2;
+
   /**
    * Walk-forward training over several coins. For each strategy: the parameter set with the best
    * mean R on the first `split` of every coin's history (needs 10+ trades), then the evidence gate
@@ -1028,9 +1138,23 @@
         const score = rs.length >= 10 ? mean(rs) : -Infinity;
         if (!chosen || score > chosen.score) chosen = { params, score, inSample: rs.length };
       }
-      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood, funding: fundingOf(s.symbol), profitLock }));
+      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood, funding: fundingOf(s.symbol), profitLock, stress: stressedCosts(costOf(s.symbol)) }));
       const gate = evidenceOfTrades(outTrades, { tests });
-      strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate };
+      // Information only, never part of the gate: the unseen trades again at 2x every cost.
+      if (outTrades.length) {
+        const heavy = evidenceOfTrades(outTrades.map(trade => ({ r: trade.rStress, openedAt: trade.openedAt })), { tests: 1 });
+        gate.costs2x = { meanR: heavy.meanR, ci95: heavy.ci95, survives: heavy.meanR > 0 };
+      }
+      strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate, unseen: outTrades.map(trade => trade.r) };
+    }
+    // The deflated Sharpe ratio (information only, never part of the gate): the spread of the unseen
+    // Sharpe ratios across this tier's strategies stands in for the spread of worthless trials.
+    const sharpes = Object.values(strategies).map(s => s.unseen && sharpeOf(s.unseen)).filter(Boolean).map(s => s.sharpe);
+    const srVariance = sharpes.length >= 2 ? sharpes.reduce((sum, x) => sum + (x - mean(sharpes)) ** 2, 0) / (sharpes.length - 1) : null;
+    for (const s of Object.values(strategies)) {
+      const dsr = srVariance === null ? null : deflatedSharpe(s.unseen || [], { trials: trialsTried(), srVariance });
+      if (dsr) s.gate.dsr = dsr;
+      delete s.unseen;
     }
     const bars = series.reduce((sum, s) => sum + s.candles.length, 0);
     return { trainedAt: now, symbols: series.map(s => s.symbol), bars, split, strategies };
@@ -1187,7 +1311,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, checkCandles, dataCheck, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,
