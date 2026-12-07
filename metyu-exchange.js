@@ -1009,6 +1009,56 @@
     return { trades: rs.length, weeks: groups.length, wins: rs.filter(r => r > 0).length, meanR: mean(rs), ci, ci95, tests, open: enough && ci[0] > 0 };
   }
 
+  // ---------- the deflated Sharpe ratio (Bailey & Lopez de Prado 2014), information only ----------
+  // Standard normal CDF (Abramowitz-Stegun 7.1.26 erf, |error| < 1.5e-7) and its inverse (Acklam).
+  function normCdf(x) {
+    const z = Math.abs(x) / Math.SQRT2;
+    const t = 1 / (1 + .3275911 * z);
+    const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z);
+    return x >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+  }
+  function normInv(p) {
+    if (!(p > 0 && p < 1)) return p <= 0 ? -Infinity : Infinity;
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    const c = [-.007784894002430293, -.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    const d = [.007784695709041462, .3224671290700398, 2.445134137142996, 3.754408661907416];
+    const lo = .02425;
+    if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p > 1 - lo) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    const q = p - .5; const r = q * q;
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  /** The Sharpe ratio per trade (mean R / standard deviation) with the skewness and (non-excess) kurtosis. */
+  function sharpeOf(rs) {
+    const n = rs.length;
+    if (n < 3) return null;
+    const m = mean(rs);
+    const sd = Math.sqrt(rs.reduce((s, r) => s + (r - m) ** 2, 0) / (n - 1));
+    if (!(sd > 0)) return null;
+    const m2 = rs.reduce((s, r) => s + (r - m) ** 2, 0) / n;
+    const skew = rs.reduce((s, r) => s + (r - m) ** 3, 0) / n / m2 ** 1.5;
+    const kurt = rs.reduce((s, r) => s + (r - m) ** 4, 0) / n / m2 ** 2;
+    return { sharpe: m / sd, skew, kurt, n };
+  }
+  /**
+   * The probability that the true Sharpe ratio beats the best of `trials` worthless strategies, whose
+   * Sharpe ratios spread with `srVariance`. 0.95 or more would be evidence; most are far below.
+   * It charges every trial, so a search that tried many ideas must clear a higher bar.
+   */
+  const EULER_GAMMA = .5772156649;
+  function deflatedSharpe(rs, { trials, srVariance }) {
+    const s = sharpeOf(rs);
+    if (!s || !(trials >= 2) || !(srVariance >= 0)) return null;
+    const sr0 = Math.sqrt(srVariance) * ((1 - EULER_GAMMA) * normInv(1 - 1 / trials) + EULER_GAMMA * normInv(1 - 1 / (trials * Math.E)));
+    const denominator = 1 - s.skew * s.sharpe + (s.kurt - 1) / 4 * s.sharpe ** 2;
+    if (!(denominator > 0)) return null;
+    const probability = normCdf((s.sharpe - sr0) * Math.sqrt(s.n - 1) / Math.sqrt(denominator));
+    return { sharpe: s.sharpe, sr0, probability, trials, passes: probability >= .95 };
+  }
+  /** Every parameter set the training tries, in both tiers: the N the deflated Sharpe ratio charges for. */
+  const trialsTried = () => Object.values(STRATEGIES).reduce((n, strategy) => n + strategy.grid.length, 0) * 2;
+
   /**
    * Walk-forward training over several coins. For each strategy: the parameter set with the best
    * mean R on the first `split` of every coin's history (needs 10+ trades), then the evidence gate
@@ -1047,7 +1097,16 @@
         const heavy = evidenceOfTrades(outTrades.map(trade => ({ r: trade.rStress, openedAt: trade.openedAt })), { tests: 1 });
         gate.costs2x = { meanR: heavy.meanR, ci95: heavy.ci95, survives: heavy.meanR > 0 };
       }
-      strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate };
+      strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate, unseen: outTrades.map(trade => trade.r) };
+    }
+    // The deflated Sharpe ratio (information only, never part of the gate): the spread of the unseen
+    // Sharpe ratios across this tier's strategies stands in for the spread of worthless trials.
+    const sharpes = Object.values(strategies).map(s => s.unseen && sharpeOf(s.unseen)).filter(Boolean).map(s => s.sharpe);
+    const srVariance = sharpes.length >= 2 ? sharpes.reduce((sum, x) => sum + (x - mean(sharpes)) ** 2, 0) / (sharpes.length - 1) : null;
+    for (const s of Object.values(strategies)) {
+      const dsr = srVariance === null ? null : deflatedSharpe(s.unseen || [], { trials: trialsTried(), srVariance });
+      if (dsr) s.gate.dsr = dsr;
+      delete s.unseen;
     }
     const bars = series.reduce((sum, s) => sum + s.candles.length, 0);
     return { trainedAt: now, symbols: series.map(s => s.symbol), bars, split, strategies };
@@ -1204,7 +1263,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, COST_STRESS, stressedCosts,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.35.0: the deflated Sharpe ratio
+
+- Training computes the **deflated Sharpe ratio** (Bailey & López de Prado 2014) of every strategy's unseen trades: the probability that its Sharpe ratio beats the best of N worthless trials. N is every parameter set tried in both tiers (48). The spread of the unseen Sharpe ratios across the tier's strategies stands in for the spread of the trials.
+- The daily report shows how many pass (0.95 would be evidence) and the best one. From the owner's paper ("How to Build a One-Person Hedge Fund on Claude", Table IV, "Selection bias").
+- **Information only.** The gate (weekly block bootstrap, corrected for 18 tests) is unchanged. Per-trade Sharpe ratios ignore that trades of one week move together, so this figure is, if anything, optimistic.
+
 ## 2.34.0: the cost stress test (2x costs)
 
 - Training now also settles every unseen (out-of-sample) trade at **twice** its fees, slippage and funding: same entry, same exit, sized at the heavier costs. Each gate gets `costs2x` (mean R, weekly 95% interval, `survives`).

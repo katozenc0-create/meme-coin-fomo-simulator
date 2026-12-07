@@ -248,6 +248,35 @@ test('the cost stress: unseen trades again at 2x costs, information only (the ga
   assert.match(text, /Cost stress \(2x fees, slippage and funding; information only\): 1 of 2 strategies still earn on unseen data \(core trend \+0\.12R\)/);
 });
 
+test('the deflated Sharpe ratio: luck is charged for every trial, information only', () => {
+  // The normal distribution, checked against known values.
+  close(X.normCdf(0), .5, 1e-7); close(X.normCdf(1.959964), .975, 1e-6); close(X.normCdf(-1), .158655, 1e-6);
+  close(X.normInv(.975), 1.959964, 1e-6); close(X.normInv(.5), 0, 1e-9); close(X.normInv(.001), -3.090232, 1e-5);
+  // The paper's eq. (3): the best of N = 1,000 worthless strategies (unit spread) reaches about 3.25.
+  const expectedMax = N => (1 - .5772156649) * X.normInv(1 - 1 / N) + .5772156649 * X.normInv(1 - 1 / (N * Math.E));
+  close(expectedMax(1000), 3.25, .01);
+  const strong = Array.from({ length: 400 }, (_, i) => .5 + (i % 2 ? .3 : -.3));
+  const noise = Array.from({ length: 400 }, (_, i) => (i % 2 ? 1 : -1));
+  const d = X.deflatedSharpe(strong, { trials: 48, srVariance: .01 });
+  assert.ok(d.passes && d.probability > .99, 'a steady edge passes');
+  assert.ok(X.deflatedSharpe(noise, { trials: 48, srVariance: .01 }).probability < .05, 'a zero mean does not');
+  const weak = Array.from({ length: 200 }, (_, i) => .1 + (i % 2 ? 1 : -1));
+  assert.ok(X.deflatedSharpe(weak, { trials: 1000, srVariance: .01 }).probability < X.deflatedSharpe(weak, { trials: 10, srVariance: .01 }).probability, 'more trials, a higher bar');
+  assert.equal(X.deflatedSharpe([1, 1], { trials: 48, srVariance: .01 }), null, 'too few trades');
+  assert.equal(X.trialsTried(), Object.values(X.STRATEGIES).reduce((n, s) => n + s.grid.length, 0) * 2);
+  // Training adds it to every gate that has trades, and opens nothing with it.
+  const series = { 'AAA-USD': walk(1, .0015, .01, 1200), 'BBB-USD': walk(2, -.0012, .01, 1200), 'CCC-USD': walk(3, 0, .01, 1200) };
+  const model = X.train(series, { now: 5 });
+  for (const s of Object.values(model.strategies)) {
+    assert.ok(!('unseen' in s), 'the raw trades are not kept in the model');
+    if (s.gate.trades >= 3) assert.ok(s.gate.dsr.probability >= 0 && s.gate.dsr.probability <= 1 && s.gate.dsr.trials === X.trialsTried());
+  }
+  const { report } = require('../scripts/daily-report.js');
+  const strategies = { trend: { gate: { open: false, weeks: 20, meanR: .3, ci: [-.1, .7], dsr: { sharpe: .08, sr0: .05, probability: .71, trials: 48, passes: false } } } };
+  assert.match(report({ exchange: { account: { equity: 1e4, bankroll: 1e4, peak: 1e4 }, positions: [], history: [], model: { strategies } }, polymarket: null, now: 0 }),
+    /Deflated Sharpe \(information only; 48 trials charged, 0\.95 would be evidence\): 0 of 1 pass; best core trend 0\.71 \(Sharpe 0\.080 per trade vs 0\.050 expected from luck\)/);
+});
+
 // ---------- portfolio rules ----------
 test('admit enforces the kill-switch, position count, one per coin, cool-down, side risk, daily loss and margin', () => {
   const account = { cash: 10000, halted: false, day: '1970-01-01', dayStartEquity: 10000 };
