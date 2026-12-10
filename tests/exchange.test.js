@@ -298,6 +298,35 @@ test('the data check: missing bars and 10-sigma jumps in the training data are r
   assert.match(text, /Data check \(training bars, information only\): 2 coins, 595 bars · 5 missing hour\(s\) \(longest gap 5 h on BBB-USD\) · 1 suspected bad print\(s\) \(a 10σ spike that undoes itself the next hour\) \(BBB-USD 1\) · 1 real-looking 10σ moves kept/);
 });
 
+test('the bias check: no strategy peeks at later bars, and a peeking or warm-up-sensitive one is caught', () => {
+  const bars = walk(7, .0004, .012, 1602);                     // two bars after the last decision point, to peek at
+  // Every real strategy, every parameter set: nothing changes when the later bars are removed.
+  const real = X.biasCheck(bars, { liveBars: 900, samples: 6 });
+  assert.equal(real.points, 6);
+  assert.ok(real.signals > 0, 'some signals were compared');
+  assert.equal(real.lookahead, 0, JSON.stringify(real.examples));
+  // A strategy that reads the next bar is caught.
+  const peek = { label: 'peeks', grid: [{}], signal: (c, ind, i) => (c[i + 1] ? (c[i + 1].c > c[i].c ? { side: 'LONG' } : { side: 'SHORT' }) : null) };
+  const caught = X.biasCheck(bars, { liveBars: 900, samples: 6, strategies: { peek } });
+  assert.equal(caught.lookahead, 6);
+  assert.equal(caught.examples[0].kind, 'lookahead');
+  // A strategy that reads EMA200 against a level between its short-window and full-history values is caught as warm-up.
+  let end = bars.length - 1; while ((bars[end].t + H) % (4 * H) !== 0) end -= 1;
+  const full = X.computeIndicators(bars.slice(0, end + 1)).ema200[end];
+  const shortWindow = X.computeIndicators(bars.slice(end + 1 - 215, end + 1)).ema200[214];
+  assert.ok(Math.abs(full - shortWindow) > 1e-6, 'a 215-bar EMA200 has not converged');
+  const level = (full + shortWindow) / 2;
+  const fussy = { label: 'fussy', grid: [{}], signal: (c, ind, i) => ({ side: ind.ema200[i] > level ? 'LONG' : 'SHORT' }) };
+  const warm = X.biasCheck(bars, { liveBars: 215, samples: 1, strategies: { fussy } });
+  assert.deepEqual([warm.lookahead, warm.warmup], [0, 1]);
+  // Over several coins, and in the report.
+  const all = X.biasChecks({ 'AAA-USD': bars, 'BBB-USD': bars }, { liveBars: 900, samples: 2, strategies: { peek } });
+  assert.deepEqual([all.coins, all.points, all.lookahead, all.warmup, all.flagged.length], [2, 4, 4, 0, 2]);
+  const { report } = require('../scripts/daily-report.js');
+  const text = report({ exchange: { account: { equity: 1e4, bankroll: 1e4, peak: 1e4 }, positions: [], history: [], model: { strategies: {}, biasCheck: all } }, polymarket: null, now: 0 });
+  assert.match(text, /Bias check \(information only; \d+ signals at 4 recent decision points on 2 coins\): ⚠ 4 change when later bars are removed \(lookahead\) · 0 differ between the live 900-bar window and the full training history \(warm-up\) \(AAA-USD 2\/0, BBB-USD 2\/0\)/);
+});
+
 // ---------- portfolio rules ----------
 test('admit enforces the kill-switch, position count, one per coin, cool-down, side risk, daily loss and margin', () => {
   const account = { cash: 10000, halted: false, day: '1970-01-01', dayStartEquity: 10000 };

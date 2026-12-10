@@ -445,6 +445,8 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       trained.satellite = Object.keys(satellite).length >= 2 ? X.train(satellite, { costs, now: now(), market, costsBySymbol, mood, fundingBySymbol }) : null;
       trained.crowdReady = crowdReady();
       trained.dataCheck = X.dataCheck(bySymbol);              // information only: gaps and jumps in the training bars
+      // Information only: lookahead and warm-up bias (live reads opts.liveBars bars, training years).
+      try { trained.biasCheck = X.biasChecks(bySymbol, { liveBars: opts.liveBars }); } catch (error) { say('ERROR', `bias check: ${error.message} (information only)`); }
       trained.symbols = Object.keys(bySymbol);
       state.model = trained;
       const summaryOf = model => Object.entries(model.strategies).map(([name, s]) => `${name} ${s.gate.open ? 'OPEN' : 'closed'} (${s.gate.trades} trades, mean ${s.gate.meanR >= 0 ? '+' : ''}${s.gate.meanR.toFixed(2)}R [${s.gate.ci[0].toFixed(2)}, ${s.gate.ci[1].toFixed(2)}])`).join(' · ');
@@ -809,7 +811,7 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     available: true, virtualMoney: true, kind: 'exchange', generatedAt: new Date(now).toISOString(), createdAt: state.createdAt, lastTick: state.lastTick,
     account: { ...state.account, equity }, paused: !!state.paused, trainingDays: X.TRAINING_DAYS, costs, rules: X.RULES,
     model: state.model ? {
-      trainedAt: state.model.trainedAt, bars: state.model.bars, symbols: state.model.symbols, dataCheck: state.model.dataCheck || null,
+      trainedAt: state.model.trainedAt, bars: state.model.bars, symbols: state.model.symbols, dataCheck: state.model.dataCheck || null, biasCheck: state.model.biasCheck || null,
       strategies: strategiesStatus(state.model, state.history, 'core', drawdownNow),
       satellite: state.model.satellite ? { symbols: state.model.satellite.symbols, strategies: strategiesStatus(state.model.satellite, state.history, 'satellite', drawdownNow) } : null
     } : null,
