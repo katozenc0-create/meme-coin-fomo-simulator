@@ -325,12 +325,16 @@
     .ex-chart { border-radius: var(--radius-sm); background: var(--panel); }
     .spark, .equity polyline { stroke-linecap: round; stroke-linejoin: round; }
 
+    /* One header, not three (the owner, 11 Dec 2026): the browser already shows the title, so the page
+       has a single slim bar. The hero stays in the page for screen readers only. */
+    .hero { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .top-nav { flex-wrap: nowrap; margin-bottom: 14px; }
+    .top-nav nav { margin-left: auto; }
+    .top-nav a { white-space: nowrap; }
     @media (max-width: 560px) {
       .shell { width: calc(100% - 28px); }
-      .top-nav { gap: 8px; }
-      .top-nav nav { width: 100%; gap: 16px; overflow-x: auto; scrollbar-width: none; }
-      .top-nav nav::-webkit-scrollbar { display: none; }
-      .top-nav a { white-space: nowrap; }
+      .top-nav { padding: 8px 2px 10px; }
+      .top-nav nav { gap: 16px; }
       .ov-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
       h1 { margin: 18px 0 6px; font-size: 26px; }
       .panel { padding: 14px; }
@@ -342,14 +346,14 @@
 </head>
 <body>
   <div class="shell">
-    <div class="top-nav"><span class="brand">Metyu Live Board</span><nav><a href="polymarket.html">Prediction lab</a><a href="index.html">FOMO simulator</a><a href="https://metyu-production.up.railway.app" target="_blank" rel="noopener noreferrer">Metyu portfolio (Railway)</a></nav></div>
+    <div class="top-nav"><span class="brand">Metyu</span><nav><a href="polymarket.html">Lab</a><a href="index.html">FOMO</a><a href="https://metyu-production.up.railway.app" target="_blank" rel="noopener noreferrer">Portfolio ↗</a></nav></div>
     <header class="hero">
       <h1>Metyu <span>live board</span></h1>
       <p class="hero-sub">Two 24/7 trading agents on live prices with virtual money, and your two real wallets (Solana + Fomo perps) read on-chain (read-only).</p>
     </header>
     <p class="sec-alert" id="secAlert" role="alert" hidden></p>
     <section class="panel overview" id="overview" aria-label="Metyu live overview" hidden>
-      <div class="ov-head"><h2>Metyu · live overview</h2><span class="badge ov-fresh" id="ovFresh">—</span></div>
+      <div class="ov-head"><h2>Live overview</h2><span class="badge ov-fresh" id="ovFresh">—</span></div>
       <p class="ov-group real">Real money · read-only · the trading wallet</p>
       <div class="ov-real" id="ovReal" hidden><span><span class="kind real">REAL · READ-ONLY</span> 1 · Main wallet · Fomo (Solana)</span><strong id="ovWallet">not linked</strong><span id="ovWalletSub">link a public address in the wallet panel</span><button type="button" class="ov-link" id="ovWalletLink" data-go="wAddress" hidden>Link →</button></div>
       <div class="ov-real" id="ovPerpsLine"><span><span class="kind real">REAL · READ-ONLY</span> Trading wallet · Fomo perps (Hyperliquid)</span><strong id="ovPerps">not linked</strong><span id="ovPerpsSub">link a public 0x address in the wallet panel</span><button type="button" class="ov-link" id="ovPerpsLink" data-go="pAddress" hidden>Link →</button></div>

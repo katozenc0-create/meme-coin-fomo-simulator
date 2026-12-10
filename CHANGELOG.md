@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.39.1: one header, not three
+
+- The board said "Metyu Live Board" three times on the iPhone: Safari's title, the top bar and a large heading with a sentence under it. Half of the first screen went to it (the owner's screenshot, 11 Dec 2026). Now there is one slim bar ("Metyu" and three short links: Lab, FOMO, Portfolio ↗), and the live overview starts right under it. The heading stays in the page for screen readers only.
+- Cache `metyu-shell-v17`.
+
 ## 2.39.0: a professional look for the Live Board
 
 - The board has a new theme, modelled on the dense dark terminals of exchanges (Hyperliquid, Binance) and on Linear and Vercel:
