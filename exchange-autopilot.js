@@ -23,7 +23,7 @@ const Lab = require('./metyu-lab.js');
 const HOUR = X.HOUR;
 const DEFAULTS = Object.freeze({
   bankroll: 10000, symbols: X.SYMBOLS, trainBars: 3000, retrainHours: 24, trainRetryMs: HOUR, stressDays: 0, stressRetryMs: 6 * HOUR, execProbes: 0, venue: 'coinbase',
-  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingSnapshot: null, fundingSnapshotMs: 6 * 3600000, fundingCalls: 0, macro: false, news: false, newsGapMs: 6000, liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
+  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingSnapshot: null, fundingSnapshotMs: 6 * 3600000, fundingCalls: 0, macro: false, news: false, newsGapMs: 6000, liveBars: 2700, barFile: null, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
 });
 const MINUTE = 60000;
 const QUARTER = 15 * MINUTE;
@@ -603,6 +603,43 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     return done;
   }
 
+  // ---------- the live window's hourly bars, kept between ticks (a local file, never published) ----------
+  // The 4-hour EMA200 needs about 675 four-hour bars (2,700 hours) to forget the average it starts
+  // from: with 900 hours it was still 78% that average, and the bias check found live signals that
+  // differed from the backtest's (ALGO-USD, 10 Dec 2026). 2,700 bars are 9 Coinbase pages, so the
+  // older bars are kept in a file and a tick fetches only the newest page (fewer requests than
+  // before). A new machine, a stale file or a fallback source fetches the whole window again.
+  let barStore = null;
+  function keptBars() {
+    if (barStore) return barStore;
+    barStore = {};
+    if (opts.barFile) {
+      try { const saved = JSON.parse(fs.readFileSync(opts.barFile, 'utf8')); if (saved && saved.coins && typeof saved.coins === 'object') barStore = saved.coins; } catch (error) { /* first run: nothing yet */ }
+    }
+    return barStore;
+  }
+  async function liveCandles(symbol, t) {
+    const kept = keptBars()[symbol];
+    const usable = Array.isArray(kept) && kept.length >= opts.liveBars - 300 && t - kept[kept.length - 1][0] <= 200 * HOUR;
+    const { source, candles } = await X.fetchCandles(getJson, symbol, { granularity: 3600, bars: usable ? 300 : opts.liveBars, now: t });
+    if (source !== 'coinbase') { delete barStore[symbol]; return { source, candles }; }
+    let merged = candles;
+    if (usable) {
+      const first = candles[0].t;
+      merged = kept.filter(row => row[0] < first).map(([bt, o, h, l, c, v]) => ({ t: bt, o, h, l, c, v })).concat(candles).slice(-opts.liveBars);
+    }
+    barStore[symbol] = merged.map(bar => [bar.t, bar.o, bar.h, bar.l, bar.c, bar.v]);
+    return { source, candles: merged };
+  }
+  function saveBars() {
+    if (!opts.barFile || !barStore) return;
+    try {
+      const temp = `${opts.barFile}.${process.pid}.tmp`;
+      fs.writeFileSync(temp, JSON.stringify({ coins: barStore }));
+      fs.renameSync(temp, opts.barFile);
+    } catch (error) { say('ERROR', `bar cache: ${error.message} (the next tick fetches the whole window)`); }
+  }
+
   let lastSeries = {};
   async function tick() {
     const t = now();
@@ -617,14 +654,15 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     const coinbaseClose = {};
     for (const symbol of opts.symbols) {
       try {
-        // 900 hourly bars: enough history for the 4-hour strategy's indicators (225 four-hour bars).
-        const { source, candles } = await X.fetchCandles(getJson, symbol, { granularity: 3600, bars: opts.liveBars, now: t });
+        // 2,700 hourly bars (675 four-hour bars): the 4-hour EMA200 has converged, as in the backtest.
+        const { source, candles } = await liveCandles(symbol, t);
         const last = candles[candles.length - 1];
         state.marks[symbol] = { price: last.c, at: new Date(t).toISOString(), source };
         coinbaseClose[symbol] = last.c;
         series[symbol] = X.closedCandles(candles, HOUR, t);
       } catch (error) { say('ERROR', `prices for ${symbol}: ${error.message}`); }
     }
+    saveBars();
     // On the target venue, entries and marks use ITS prices (Hyperliquid mids): the paper record is then
     // a rehearsal of real trading there. Signals and exits still read the Coinbase bars; the basis
     // between the two (usually a few hundredths of a percent) is recorded per coin.
@@ -912,7 +950,7 @@ async function main() {
   const state = loadState(args.state, { bankroll: args.bankroll });
   const getJson = makeGetJson();
   const pause = args.pause || /^(1|true|yes|on)$/i.test(process.env.METYU_PAUSE || '');
-  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingSnapshot: path.join(path.dirname(path.resolve(args.state)), 'funding-snapshot.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), macro: true, news: true, ...(args.symbols ? { symbols: args.symbols } : {}) } });
+  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingSnapshot: path.join(path.dirname(path.resolve(args.state)), 'funding-snapshot.json'), barFile: path.join(path.dirname(path.resolve(args.state)), 'bars.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), macro: true, news: true, ...(args.symbols ? { symbols: args.symbols } : {}) } });
   console.log(`Metyu exchange autopilot · virtual money only · ${Object.keys(state.positions).length} open · learning book ${args.learn ? 'on' : 'off'} · state ${args.state}`);
   for (;;) {
     try {
