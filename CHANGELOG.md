@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.39.0: a professional look for the Live Board
+
+- The board has a new theme, modelled on the dense dark terminals of exchanges (Hyperliquid, Binance) and on Linear and Vercel:
+  - **Colour:** one accent (mint) for actions and live state; green and red only for gains and losses; amber only for real money. The neon lime glow is gone.
+  - **Type:** the system sans-serif (SF Pro on the iPhone) for text, and tabular monospace figures for prices, balances and P&L. It replaces four mixed fonts (Georgia, Impact, Consolas and the system font).
+  - **Surfaces:** hairline borders, soft radii, black shadows, pill badges.
+- On the iPhone the six overview tiles sit in two columns instead of three, so no figure wraps, and the top links scroll sideways in one line.
+- CSS only: every panel, figure and control is where it was, and the page scripts are unchanged. The service-worker cache is `metyu-shell-v16`, so the home-screen app picks up the new look.
+
 ## 2.38.0: a live window long enough for the 4-hour EMA200
 
 - The live tick now reads **2,700 hourly bars** (675 four-hour bars) instead of 900. With 900, the 4-hour EMA200 was still 78% the average it starts from, so a live signal could differ from the backtest's. The bias check (2.37.0) found it: ALGO-USD's 4-hour EMA cross on 10 Dec 2026, where the backtest saw a SHORT signal (price below an EMA200 of 0.09276) and the live window saw none (0.09025). With 2,700 bars the two EMA200 values agree to 0.003%.
