@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.38.0: a live window long enough for the 4-hour EMA200
+
+- The live tick now reads **2,700 hourly bars** (675 four-hour bars) instead of 900. With 900, the 4-hour EMA200 was still 78% the average it starts from, so a live signal could differ from the backtest's. The bias check (2.37.0) found it: ALGO-USD's 4-hour EMA cross on 10 Dec 2026, where the backtest saw a SHORT signal (price below an EMA200 of 0.09276) and the live window saw none (0.09025). With 2,700 bars the two EMA200 values agree to 0.003%.
+- The older bars are kept in `bars.json` next to the state (local, never published). Each tick fetches only the newest page of 300 bars, so Coinbase gets 1 request per coin a minute instead of 3. A new machine, a file more than 200 hours old, or a fallback source fetches the whole window again.
+- The bias check now compares against the 2,700-bar window.
+- The gate, the risk rules and the strategies are unchanged: live signals now match the backtest that earned the strategies their record.
+
 ## 2.37.0: the bias check (lookahead and warm-up)
 
 - Each training now checks the two backtest traps that freqtrade's `lookahead-analysis` and `recursive-analysis` tools look for, with Metyu's own code:

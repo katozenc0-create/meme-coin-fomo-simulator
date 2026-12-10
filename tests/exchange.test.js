@@ -327,6 +327,36 @@ test('the bias check: no strategy peeks at later bars, and a peeking or warm-up-
   assert.match(text, /Bias check \(information only; \d+ signals at 4 recent decision points on 2 coins\): ⚠ 4 change when later bars are removed \(lookahead\) · 0 differ between the live 900-bar window and the full training history \(warm-up\) \(AAA-USD 2\/0, BBB-USD 2\/0\)/);
 });
 
+test('the live window: 2,700 hourly bars, kept in a file so a tick fetches only the newest page', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'metyu-bars-'));
+  const barFile = path.join(dir, 'bars.json');
+  let clock = 4000 * H + 7 * 60000;
+  const fake = fakeExchange((symbol, t) => 100 + Math.sin(t / H / 7));
+  fake.now = () => clock;
+  const hourly = () => fake.calls.filter(url => url.includes('granularity=3600')).length;
+  const state = freshState();
+  const make = () => createExchangeAutopilot({ getJson: fake.getJson, now: () => clock, state, options: { symbols: ['AAA-USD'], learn: false, barFile, trainBars: 300, trainRetryMs: 1e12, strategies: { test: ALWAYS_LONG } } });
+  await make().tick();
+  assert.equal(hourly(), 9, 'the first tick fetches the whole live window: 9 pages of 300 (training waits: trainRetryMs)');
+  const saved = JSON.parse(fs.readFileSync(barFile, 'utf8')).coins['AAA-USD'];
+  assert.equal(saved.length, 2700);
+  clock += 60 * 60000;
+  fake.calls.length = 0;
+  const pilot = make();                                   // a new process, as every tick on the runner
+  await pilot.tick();
+  assert.equal(hourly(), 1, 'the next tick fetches only the newest page');
+  const kept = JSON.parse(fs.readFileSync(barFile, 'utf8')).coins['AAA-USD'];
+  assert.equal(kept.length, 2700);
+  assert.equal(kept[kept.length - 1][0] - saved[saved.length - 1][0], H, 'one new hour, the oldest dropped');
+  assert.ok(kept.every((row, i) => i === 0 || row[0] - kept[i - 1][0] === H), 'no gap and no duplicate where the page meets the kept bars');
+  // A stale file (the runner was down for days) fetches the whole window again.
+  clock += 10 * 24 * H;
+  fake.calls.length = 0;
+  await make().tick();
+  assert.equal(hourly(), 9);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // ---------- portfolio rules ----------
 test('admit enforces the kill-switch, position count, one per coin, cool-down, side risk, daily loss and margin', () => {
   const account = { cash: 10000, halted: false, day: '1970-01-01', dayStartEquity: 10000 };
