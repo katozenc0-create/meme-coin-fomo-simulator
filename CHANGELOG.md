@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.37.0: the bias check (lookahead and warm-up)
+
+- Each training now checks the two backtest traps that freqtrade's `lookahead-analysis` and `recursive-analysis` tools look for, with Metyu's own code:
+  - **Lookahead:** at 12 recent decision points per coin, every strategy and parameter set must give the same signal when the bars after that point are removed. A strategy that peeks at the future cannot trade live.
+  - **Warm-up:** the live tick reads only 900 hourly bars (225 four-hour bars), while training reads two years. Recursive indicators such as EMA200 depend on where they start, so the same bar must give the same signal from both windows.
+- The daily report has a "Bias check" line, and `model.biasCheck` is in the status. On live data (8 coins, 300 hours) both counts were 0: the live window agrees with the backtest's history.
+- **Information only.** The gate and the risk rules are unchanged.
+
 ## 2.36.0: the data check
 
 - Each training now checks the hourly bars it learned from: missing bars (the longest gap and its coin), timestamps out of order, and **suspected bad prints**: a close beyond 10 robust standard deviations (median absolute deviation) that the next close undoes by at least 75%. The daily report has a "Data check" line, and `model.dataCheck` is in the status.

@@ -1057,6 +1057,68 @@
     };
   }
 
+  // ---------- bias check (information only): the two backtest traps freqtrade's analysis tools look for ----------
+  /**
+   * LOOKAHEAD: a strategy's signal at bar i must not change when the bars after i are removed. A
+   * strategy or indicator that peeks at the future looks brilliant in a backtest and cannot trade.
+   * WARM-UP: the live tick computes indicators on only `liveBars` hourly bars, while training had
+   * years of them. Recursive indicators (EMA200 above all) depend on where they start, so the same
+   * bar could read differently live than in the backtest that earned the strategy its record.
+   * Both compare every strategy and parameter set at `samples` recent decision points, each on its
+   * own timeframe, without market context (the mood, BTC-trend and crowding filters stay out of the
+   * way; they read their own series). Any difference is counted, with a few examples.
+   */
+  function biasCheck(candles, { liveBars = 900, samples = 12, strategies = STRATEGIES } = {}) {
+    const result = { points: 0, signals: 0, lookahead: 0, warmup: 0, examples: [] };
+    // Decision points end on a closed 4-hour bar, so both timeframes decide there.
+    let e = candles.length - 1;
+    while (e >= 0 && (candles[e].t + HOUR) % (4 * HOUR) !== 0) e -= 1;
+    const timeframes = [...new Set(Object.keys(strategies).map(name => timeframeOf(name, strategies)))];
+    const whole = Object.fromEntries(timeframes.map(tf => [tf, aggregateCandles(candles, tf)]));
+    const wholeInd = Object.fromEntries(timeframes.map(tf => [tf, computeIndicators(whole[tf])]));
+    const same = (a, b) => (!a && !b) || (!!a && !!b && a.side === b.side);
+    for (let k = 0; k < samples && e - liveBars >= 0; k += 1, e -= 4) {
+      const now = candles[e].t + HOUR;
+      const upTo = candles.slice(0, e + 1);
+      const live = candles.slice(e + 1 - liveBars, e + 1);
+      let counted = false;
+      for (const tf of timeframes) {
+        const cut = aggregateCandles(upTo, tf, now);
+        const short = aggregateCandles(live, tf, now);
+        if (short.length < WARMUP || !cut.length) continue;
+        const last = cut[cut.length - 1];
+        const j = whole[tf].findIndex(bar => bar.t === last.t);
+        if (j < 0 || short[short.length - 1].t !== last.t) continue;
+        const cutInd = computeIndicators(cut);
+        const shortInd = computeIndicators(short);
+        counted = true;
+        for (const [name, strategy] of Object.entries(strategies)) {
+          if (timeframeOf(name, strategies) !== tf) continue;
+          for (const params of strategy.grid) {
+            const future = strategy.signal(whole[tf], wholeInd[tf], j, params, null);
+            const honest = strategy.signal(cut, cutInd, cut.length - 1, params, null);
+            const fresh = strategy.signal(short, shortInd, short.length - 1, params, null);
+            if (future || honest || fresh) result.signals += 1;
+            const at = new Date(last.t).toISOString();
+            if (!same(future, honest)) { result.lookahead += 1; if (result.examples.length < 5) result.examples.push({ kind: 'lookahead', strategy: name, at }); }
+            if (!same(honest, fresh)) { result.warmup += 1; if (result.examples.length < 5) result.examples.push({ kind: 'warm-up', strategy: name, at }); }
+          }
+        }
+      }
+      if (counted) result.points += 1;
+    }
+    return result;
+  }
+  /** The bias check over several coins: totals, and the coins with a difference. */
+  function biasChecks(candlesBySymbol, options = {}) {
+    const rows = Object.entries(candlesBySymbol).map(([symbol, candles]) => ({ symbol, ...biasCheck(candles, options) }));
+    const sum = key => rows.reduce((s, r) => s + r[key], 0);
+    return {
+      coins: rows.length, liveBars: options.liveBars || 900, points: sum('points'), signals: sum('signals'), lookahead: sum('lookahead'), warmup: sum('warmup'),
+      flagged: rows.filter(r => r.lookahead || r.warmup).map(r => ({ symbol: r.symbol, lookahead: r.lookahead, warmup: r.warmup, examples: r.examples })).slice(0, 8)
+    };
+  }
+
   // ---------- the deflated Sharpe ratio (Bailey & Lopez de Prado 2014), information only ----------
   // Standard normal CDF (Abramowitz-Stegun 7.1.26 erf, |error| < 1.5e-7) and its inverse (Acklam).
   function normCdf(x) {
@@ -1311,7 +1373,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, checkCandles, dataCheck, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,
