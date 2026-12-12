@@ -1302,20 +1302,23 @@ test('news, information only: GDELT tone and headlines parsed as plain text, a d
   assert.equal(Object.keys(withNews.positions).length, Object.keys(without.positions).length, 'news never changes a trade');
 });
 
-test('news: a GDELT rate limit is not an alarm, and GDELT is asked less often until it answers', async () => {
+test('news: a GDELT rate limit (busy) is retried every 10 minutes; other failures back off; never an alarm', async () => {
   const at = Date.UTC(2026, 11, 3, 12);
   let clock = at;
   let limited = true;
+  let down = false;
+  let headlinesRefused = false;
   const asked = [];
   const fake = fakeExchange((sym, t) => 100 + 2 * Math.sin(t / H / 4));
   fake.now = () => clock;
   const getJson = async url => {
     if (url.startsWith('https://api.gdeltproject.org/')) {
       asked.push(clock);
-      if (limited) throw new Error('HTTP 429 from api.gdeltproject.org');
       const mode = new URL(url).searchParams.get('mode');
+      if (down) throw new Error('fetch failed (ENOTFOUND)');                  // DNS: down, not busy
+      if (limited || (headlinesRefused && mode === 'artlist')) throw new Error('HTTP 429 from api.gdeltproject.org');
       const stamp = new Date(clock - H).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-      return mode === 'timelinetone' ? { timeline: [{ data: [{ date: stamp, value: -1 }] }] } : { articles: [] };
+      return mode === 'timelinetone' ? { timeline: [{ data: [{ date: stamp, value: -1 }] }] } : { articles: [{ title: 'Fresh headline', url: 'https://example.com/a', domain: 'example.com', seendate: stamp }] };
     }
     return fake.getJson(url);
   };
@@ -1324,21 +1327,35 @@ test('news: a GDELT rate limit is not an alarm, and GDELT is asked less often un
   const pilot = createExchangeAutopilot({ getJson, now: () => clock, state, options: { symbols: ['AAA-USD'], learn: true, trainBars: 600, strategies: { test: ALWAYS_LONG }, news: true, newsGapMs: 0 } });
   await pilot.tick();
   assert.equal(state.log.filter(e => e.kind === 'ERROR' && /GDELT/.test(e.text)).length, 0, 'not an alarm');
-  assert.match(state.log.find(e => /GDELT/.test(e.text)).text, /unavailable: HTTP 429.*next try in 1 h/);
+  assert.match(state.log.find(e => /GDELT/.test(e.text)).text, /unavailable: HTTP 429.*next try in 10 min \(busy, not down\)/);
   const n = statusOf(state, { now: clock }).news;
   assert.deepEqual([n.unavailable, n.failures, n.tone24h], [true, 1, null]);
-  clock += H; await pilot.tick();                                   // 2nd failure
-  clock += H; await pilot.tick();                                   // waits: 2 h after the 2nd failure
-  assert.equal(asked.length, 2);
-  clock += H; await pilot.tick();
-  assert.equal(asked.length, 3, 'asked again after 2 h');
-  for (let i = 0; i < 30; i += 1) { clock += H; await pilot.tick(); }
-  const gaps = asked.slice(1).map((t, i) => (t - asked[i]) / H);
-  assert.ok(Math.max(...gaps) <= 12, `never more than 12 h apart (${gaps})`);
-  limited = false;
+  // Busy: every 10 minutes, however many 429s in a row (it was 12 h, and 8 days went by unread).
+  for (let i = 0; i < 30; i += 1) { clock += 5 * 60000; await pilot.tick(); }
+  const busyGaps = asked.slice(1).map((t, i) => (t - asked[i]) / 60000);
+  assert.ok(busyGaps.length >= 14 && busyGaps.every(g => g === 10), `every 10 minutes while busy (${busyGaps})`);
+  // A connection GDELT does not accept in time is the same load: busy, 10 minutes.
+  const { makeGetJson } = require('../exchange-autopilot.js');
+  const slow = makeGetJson({ retries: 0, fetchImpl: async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }); } });
+  await assert.rejects(slow('https://api.gdeltproject.org/x'), /^TypeError: fetch failed \(UND_ERR_CONNECT_TIMEOUT\)$/);
+  // A state from before the cause was logged ("fetch failed", 10 Dec 2026) counts as busy too.
+  state.news.lastError = 'fetch failed'; state.news.triedAt = clock;
+  asked.length = 0; clock += 10 * 60000; await pilot.tick();
+  assert.equal(asked.length, 1, 'a bare "fetch failed" waits 10 minutes, not 12 h');
+  // Down (any other failure): the back-off, at most 12 h apart.
+  down = true;
+  asked.length = 0;
+  for (let i = 0; i < 40; i += 1) { clock += H; await pilot.tick(); }
+  const downGaps = asked.slice(1).map((t, i) => (t - asked[i]) / H);
+  assert.ok(downGaps.length >= 3 && downGaps[0] >= 2 && Math.max(...downGaps) <= 12, `backs off when down (${downGaps})`);
+  // Back: the tone counts even when only the headlines are refused, and the last headlines stay.
+  down = false; limited = false; headlinesRefused = true;
   clock += 12 * H; await pilot.tick();
   const ok = statusOf(state, { now: clock }).news;
   assert.deepEqual([ok.unavailable, ok.failures, ok.tone24h], [false, 0, -1], 'back to hourly once it answers');
+  headlinesRefused = false;
+  clock += H; await pilot.tick();
+  assert.deepEqual(statusOf(state, { now: clock }).news.headlines.map(h => h.title), ['Fresh headline']);
   const { report } = require('../scripts/daily-report.js');
   assert.match(report({ exchange: { ...statusOf(state, { now: clock }), news: n }, polymarket: null, now: clock }), /News \(GDELT, information only\): unavailable for 1 tries in a row \(HTTP 429/);
 });

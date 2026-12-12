@@ -23,7 +23,7 @@ const Lab = require('./metyu-lab.js');
 const HOUR = X.HOUR;
 const DEFAULTS = Object.freeze({
   bankroll: 10000, symbols: X.SYMBOLS, trainBars: 3000, retrainHours: 24, trainRetryMs: HOUR, stressDays: 0, stressRetryMs: 6 * HOUR, execProbes: 0, venue: 'coinbase',
-  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingSnapshot: null, fundingSnapshotMs: 6 * 3600000, fundingCalls: 0, macro: false, news: false, newsGapMs: 6000, liveBars: 2700, barFile: null, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
+  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingSnapshot: null, fundingSnapshotMs: 6 * 3600000, fundingCalls: 0, macro: false, news: false, newsGapMs: 6000, newsBusyRetryMs: 10 * 60000, liveBars: 2700, barFile: null, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
 });
 const MINUTE = 60000;
 const QUARTER = 15 * MINUTE;
@@ -163,6 +163,9 @@ function makeGetJson({ fetchImpl = fetch, timeoutMs = 15000, retries = 1, retryD
         }
         return await response.json();
       } catch (error) {
+        // Node says only "fetch failed": add the cause's code (UND_ERR_CONNECT_TIMEOUT, ENOTFOUND ...).
+        const code = error && error.cause && (error.cause.code || error.cause.name);
+        if (code && error.message === 'fetch failed') error.message = `fetch failed (${code})`;
         lastError = error;
         if (attempt < retries) await new Promise(resolve => setTimeout(resolve, error.waitMs || retryDelayMs));
       }
@@ -297,17 +300,29 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
   // ---------- news, information only: GDELT tone and headlines about crypto (read-only; hourly) ----------
   // GDELT asks for at most one request every 5 s: the two reads are spaced by newsGapMs.
   const NEWS_QUERY = encodeURIComponent('(bitcoin OR crypto OR cryptocurrency) sourcelang:english');
+  // Busy, not down: a 429, or a connection GDELT did not accept within 10 s (the same load: from a
+  // shared address, the 429s themselves take 10-12 s to arrive).
+  // A bare "fetch failed" is a state written before the cause was logged (10 Dec 2026: the same timeouts).
+  const NEWS_BUSY = /\bHTTP 429\b|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|TimeoutError|aborted due to timeout|^fetch failed$/;
   async function refreshNews() {
     if (!opts.news) return;
-    // After a failure GDELT is asked less often (1 h, 2 h, 4 h ... at most 12 h): its rate limit
-    // answers 429 to busy shared cloud addresses, and asking every hour only keeps it busy.
-    const wait = HOUR * Math.min(12, 2 ** Math.max(0, ((state.news && state.news.failures) || 0) - 1));
+    // GDELT allows one request every 5 s PER ADDRESS, and a cloud runner shares its address with
+    // other GDELT users: a 429 means "busy right now", not "down" (11 Dec 2026: from a shared
+    // address, 1 try in 6 spaced by 7 s got through). So a 429 is tried again in 10 minutes, as
+    // often as needed: the exponential back-off (at most 12 h) had left the day history without a
+    // single answer for 8 days, and the timeline covers only 3 days, so those days are lost. Any
+    // other failure (GDELT down, a changed API) still backs off: 1 h, 2 h, 4 h ... at most 12 h.
+    const busy = !!(state.news && state.news.failures && NEWS_BUSY.test(state.news.lastError || ''));
+    const wait = busy ? opts.newsBusyRetryMs : HOUR * Math.min(12, 2 ** Math.max(0, ((state.news && state.news.failures) || 0) - 1));
     if (state.news && now() - (state.news.triedAt || 0) < (state.news.failures ? wait : HOUR)) return;
     state.news = { ...(state.news || {}), triedAt: now() };
     try {
       const tone = X.parseGdeltTone(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${NEWS_QUERY}&mode=timelinetone&timespan=3d&format=json`));
       if (opts.newsGapMs > 0) await new Promise(resolve => setTimeout(resolve, opts.newsGapMs));
-      const articles = X.parseGdeltArticles(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${NEWS_QUERY}&mode=artlist&maxrecords=5&sort=datedesc&format=json`));
+      // The headlines are a second request: if only it is refused, the tone still counts and the
+      // last headlines are kept.
+      let articles = null;
+      try { articles = X.parseGdeltArticles(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${NEWS_QUERY}&mode=artlist&maxrecords=5&sort=datedesc&format=json`)); } catch (error) { /* keep the last ones */ }
       const recent = tone.filter(([t]) => t > now() - X.DAY);
       // The day history grows over time (GDELT keeps only 3 months): complete days only, the last 400.
       const days = new Map((state.news.days || []).map(([d, v]) => [d, v]));
@@ -315,14 +330,15 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       state.news = {
         triedAt: now(), fetchedAt: now(), failures: 0,
         tone24h: recent.length ? Math.round(recent.reduce((sum, [, v]) => sum + v, 0) / recent.length * 100) / 100 : null,
-        headlines: articles.slice(0, 5),
+        headlines: articles ? articles.slice(0, 5) : (state.news.headlines || []),
         days: [...days.entries()].sort((a, b) => a[0] - b[0]).slice(-400)
       };
     } catch (error) {
       // Information only: not an alarm. The status and the daily report say it is unavailable.
       state.news.failures = (state.news.failures || 0) + 1;
       state.news.lastError = String(error.message || error).slice(0, 120);
-      say('INFO', `news (GDELT) unavailable: ${state.news.lastError} (information only; next try in ${Math.min(12, 2 ** (state.news.failures - 1))} h)`);
+      const retry = NEWS_BUSY.test(state.news.lastError) ? `${Math.round(opts.newsBusyRetryMs / 60000)} min (busy, not down)` : `${Math.min(12, 2 ** (state.news.failures - 1))} h`;
+      say('INFO', `news (GDELT) unavailable: ${state.news.lastError} (information only; next try in ${retry})`);
     }
   }
 
