@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.39.2: GDELT busy is not GDELT down
+
+- The news (GDELT, information only) had not been read since 4 Dec 2026: 20 failures in a row, all `HTTP 429`. GDELT allows one request every 5 s per address. The runner shares its address with other GDELT users, so a 429 means "busy right now", not "down". From a shared address, 1 try in 6 spaced by 7 s got through.
+- After a failure Metyu waited longer and longer (at most 12 h), so it almost never tried. The timeline covers only 3 days, so 8 days of the day history for the June 2027 news test are lost.
+- A 429, or a connection GDELT does not accept within 10 s (`fetch failed (UND_ERR_CONNECT_TIMEOUT)`: the same load; the 429s themselves take 10–12 s to arrive), is now tried again in **10 minutes**, as often as needed. Network errors now name their cause in the log (`fetch failed (CODE)`) instead of a bare "fetch failed". Any other failure (GDELT down, a changed API) still backs off as before (1 h, 2 h, 4 h, at most 12 h).
+- If only the headlines request is refused, the tone still counts and the last headlines are kept.
+- Information only: nothing Metyu trades depends on the news.
+
 ## 2.39.1: one header, not three
 
 - The board said "Metyu Live Board" three times on the iPhone: Safari's title, the top bar and a large heading with a sentence under it. Half of the first screen went to it (the owner's screenshot, 11 Dec 2026). Now there is one slim bar ("Metyu" and three short links: Lab, FOMO, Portfolio ↗), and the live overview starts right under it. The heading stays in the page for screen readers only.
