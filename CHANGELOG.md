@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.41.0: three non-trend lab families
+
+- The weekly strategy lab gains three families, written down before any run (the owner asked to speed up the search for an edge): volume-climax reversal (1h, 4h), UTC-day range breakout (1h) and failed breakout (1h, 4h). The promotion rule is unchanged.
+- On the 2018–2024 episodes none is promoted (best: UTC-day breakout −0.02R over 1,082 trades; failed breakout 4h −0.13R). Nothing goes to the gate check. Details in `research/README.md`.
+- The lab now runs 42 variants of 11 families. A new test checks that each family fires on its pattern and only then.
+
 ## 2.40.0: forward vs backtest
 
 - New, information only: `forwardVsBacktest` compares each tier x strategy's live trades (both books) with its walk-forward expectation. The rule was fixed in advance: 10+ trades over 2+ weeks, then the weekly block-bootstrap 95% interval reads `consistent`, `below` or `above`; fewer trades read `collecting`. It appears in the status (`forwardCheck`) and the daily report. The evidence gate is unchanged.

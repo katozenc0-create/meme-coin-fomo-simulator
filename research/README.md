@@ -256,6 +256,18 @@ The 24h variants had no trades, because daily bars need about 210 days of warm-u
 
 **Verdict.** All three are negative in both tiers, so none was added; the engine is unchanged. They are recorded in `REJECTED`, and the weekly lab reports them as such, not as new candidates. This is the same lesson as the channel breakout on 26 Nov: the 2018–2024 episodes favour trend-following, and the last two years do not reward it after costs.
 
+## Crypto: three non-trend lab families (14 Dec 2026, none promoted)
+
+**Why.** The owner asked to speed up the search for an edge without loosening the gate. All 4 families promoted so far (channel breakout, Keltner trend, NR7 breakout, MACD momentum) were trend followers, and all 4 lost on the training window. So the three families written down this time are deliberately not trend entries. They and their grids were fixed in `metyu-lab.js` before any run, under the unchanged promotion rule.
+
+| Family | Best variant | Crash | Bear | Bull | Range | All |
+|---|---|---|---|---|---|---|
+| Volume-climax reversal (2.5 ATR bar, 3x volume, then a close back past its middle) | 4h, 3x | +0.28R (4) | — | +0.03R (4) | +0.05R (1) | +0.14R (9 trades: too few) |
+| UTC-day range breakout (00–08 UTC box, with the EMA200) | 1h, stop 2 / target 5 ATR | +0.26R | +0.22R | −0.08R | −0.21R | −0.02R (1,082) |
+| Failed breakout (a new 20/50-bar extreme that closes back inside) | 4h, 20 bars | −0.20R | +0.21R | −0.18R | −0.13R | −0.13R (265) |
+
+**Verdict.** None is promoted, and the other variants are worse (the 1h climax and failed-breakout variants lose −0.20R to −0.33R). Nothing goes to the gate check, and the families are not tuned after the fact: that would be the multiple testing the gate cannot see. They stay in the weekly lab, which now runs 42 variants of 11 families. The UTC-day breakout repeats the pattern seen before: it earns in crashes and bear markets and loses in bull runs and ranges.
+
 ## Crypto: "skip trend trades while Bitcoin is in a range" (3 Dec 2026, one learning candidate)
 
 **Why.** The history test shows trend-following losing in flat markets, and the market had been in a range for days. The hypothesis was written down before the run: skip any signal while Bitcoin's 4-hour trend reads "range", known at the bar's close.
