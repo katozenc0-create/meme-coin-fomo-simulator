@@ -182,3 +182,40 @@ test('strategy lab: the agent runs it weekly with the history test, logs it and 
   assert.deepEqual(Object.keys(status.lab).sort(), ['at', 'families', 'promoted', 'rule', 'variants']);
   assert.equal(typeof status.lab.variants, 'number', 'the board gets a count, not every variant');
 });
+
+test('strategy lab: the three families of 14 Dec 2026 fire on the patterns they describe, and only then', () => {
+  const Lab = require('../metyu-lab.js');
+  const flat = (n, t0, price = 100) => Array.from({ length: n }, (_, k) => ({ t: t0 + k * X.HOUR, o: price, h: price + .5, l: price - .5, c: price + (k % 2 ? .1 : -.1), v: 10 }));
+  const t0 = Date.UTC(2026, 0, 1);
+  const ind = c => X.computeIndicators(c);
+  // Volume climax: a 2.5+ ATR bar on 3x+ volume closing near its low, then a close back past its middle.
+  const climax = flat(260, t0);
+  const k = 258;
+  climax[k] = { ...climax[k], o: 100, h: 100.2, l: 94, c: 94.5, v: 60 };
+  climax[k + 1] = { ...climax[k + 1], o: 94.5, h: 98, l: 94.4, c: 97.6, v: 20 };
+  const vcr = Lab.FAMILIES['volume climax reversal'];
+  const s = vcr.signal(climax, ind(climax), k + 1, vcr.grid[0]);
+  assert.equal(s && s.side, 'LONG');
+  assert.ok(s.stop < 94 && s.target > 97.6);
+  const quiet = climax.map((b, j) => (j === k ? { ...b, v: 20 } : b));        // the same bar on ordinary volume
+  assert.equal(vcr.signal(quiet, ind(quiet), k + 1, vcr.grid[0]), null);
+  // UTC-day range breakout: the first close beyond the 00-08 UTC box, with the EMA200.
+  const day = flat(24 * 12, t0).map((b, j) => ({ ...b, o: 100 + j * .01, h: 100.5 + j * .01, l: 99.5 + j * .01, c: 100 + j * .01 }));
+  const i = 24 * 11 + 10;                                                       // 10:00 UTC on day 12
+  day[i] = { ...day[i], c: day[i].c + 3, h: day[i].h + 3 };
+  const udr = Lab.FAMILIES['UTC-day range breakout'];
+  assert.equal(udr.signal(day, ind(day), i, udr.grid[0]).side, 'LONG');
+  assert.equal(udr.signal(day, ind(day), 24 * 11 + 5, udr.grid[0]), null, 'not inside the box hours');
+  const again = day.map((b, j) => (j === i - 1 ? { ...b, c: b.c + 3, h: b.h + 3 } : b));
+  assert.equal(udr.signal(again, ind(again), i, udr.grid[0]), null, 'one breakout a day');
+  // Failed breakout: a close above the 20-bar high, then a close back inside: short toward the middle.
+  const fb = flat(80, t0);
+  fb[78] = { ...fb[78], h: 102, c: 101.5 };
+  fb[79] = { ...fb[79], h: 101.6, c: 100.2 };
+  const fam = Lab.FAMILIES['failed breakout'];
+  const f = fam.signal(fb, ind(fb), 79, fam.grid[0]);
+  assert.equal(f && f.side, 'SHORT');
+  assert.ok(f.stop > 102 && f.target < 100.2);
+  const held = fb.map((b, j) => (j === 79 ? { ...b, c: 101.8, h: 102.2 } : b));
+  assert.equal(fam.signal(held, ind(held), 79, fam.grid[0]), null, 'a breakout that holds is no trap');
+});
