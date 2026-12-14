@@ -1357,7 +1357,8 @@ test('news: a GDELT rate limit (busy) is retried every 10 minutes; other failure
   clock += H; await pilot.tick();
   assert.deepEqual(statusOf(state, { now: clock }).news.headlines.map(h => h.title), ['Fresh headline']);
   const { report } = require('../scripts/daily-report.js');
-  assert.match(report({ exchange: { ...statusOf(state, { now: clock }), news: n }, polymarket: null, now: clock }), /News \(GDELT, information only\): unavailable for 1 tries in a row \(HTTP 429/);
+  assert.match(report({ exchange: { ...statusOf(state, { now: clock }), news: n }, polymarket: null, now: clock }), /News \(GDELT, information only\): unavailable for 1 tries in a row \(HTTP 429 from api\.gdeltproject\.org\); busy, not down: asked again every 10 minutes/);
+  assert.match(report({ exchange: { ...statusOf(state, { now: clock }), news: { ...n, lastError: 'fetch failed (ENOTFOUND)' } }, polymarket: null, now: clock }), /\(fetch failed \(ENOTFOUND\)\); asked less often until it answers/);
 });
 
 // ---------- lessons (docs/LESSONS.md): incidents replayed, so they cannot come back ----------

@@ -77,7 +77,7 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
     }
     if (exchange.news) {
       const tone = exchange.news.tone24h;
-      if (exchange.news.unavailable) lines.push(`- News (GDELT, information only): unavailable for ${exchange.news.failures} tries in a row (${exchange.news.lastError}); asked less often until it answers · ${exchange.news.days} days recorded for the future test`);
+      if (exchange.news.unavailable) lines.push(`- News (GDELT, information only): unavailable for ${exchange.news.failures} tries in a row (${exchange.news.lastError}); ${/\bHTTP 429\b|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|TimeoutError|aborted due to timeout|^fetch failed$/.test(exchange.news.lastError || '') ? 'busy, not down: asked again every 10 minutes' : 'asked less often until it answers'} · ${exchange.news.days} days recorded for the future test`);
       else lines.push(`- News (GDELT, information only, decides nothing): tone ${tone === null ? 'n/a' : `${tone >= 0 ? '+' : ''}${tone.toFixed(2)}`} over 24 h (${tone === null ? '' : tone <= -2 ? 'clearly negative' : tone < -.5 ? 'negative' : tone <= .5 ? 'neutral' : 'positive'}) · ${exchange.news.days} days recorded for the future test`);
       for (const h of exchange.news.headlines || []) lines.push(`  - ${h.title} (${h.domain})`);
     }

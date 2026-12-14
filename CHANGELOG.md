@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.39.3: the report says why the news is missing
+
+- The daily report's news line said "asked less often until it answers" for every failure. Since 2.39.2 a busy GDELT (429 or a connect timeout) is asked again every 10 minutes, so the line now says "busy, not down: asked again every 10 minutes" for those, and keeps the old words for real failures.
+
 ## 2.39.2: GDELT busy is not GDELT down
 
 - The news (GDELT, information only) had not been read since 4 Dec 2026: 20 failures in a row, all `HTTP 429`. GDELT allows one request every 5 s per address. The runner shares its address with other GDELT users, so a 429 means "busy right now", not "down". From a shared address, 1 try in 6 spaced by 7 s got through.
