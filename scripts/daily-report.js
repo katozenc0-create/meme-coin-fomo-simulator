@@ -83,6 +83,13 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
     }
     if (exchange.events) lines.push(`- Economic calendar: ${exchange.events.quietNow ? 'FOMC quiet window NOW (no new positions)' : exchange.events.next ? `next FOMC statement ${exchange.events.next.slice(0, 16).replace('T', ' ')} UTC (no new positions from 24 h before to 6 h after)` : 'no FOMC date known'} · calendar known until ${exchange.events.knownUntil}`);
     if (exchange.crowd) lines.push(`- Crowding filter (Hyperliquid funding): ${exchange.crowd.ready}/${exchange.crowd.coins} coins have their funding history filled${exchange.crowd.ready < exchange.crowd.coins ? ' (the filter stays out of the way for the rest until they are)' : ''}`);
+    // Forward vs backtest (information only): does each strategy's live record match its walk-forward test?
+    const fc = exchange.forwardCheck;
+    if (fc && fc.strategies) {
+      const pct = r => `${r >= 0 ? '+' : ''}${r.toFixed(2)}R`;
+      const judged = fc.rows.filter(r => r.verdict !== 'collecting');
+      lines.push(`- Forward vs backtest (information only; a verdict needs ${fc.rule.minTrades}+ trades over ${fc.rule.minWeeks}+ weeks): ${fc.consistent} consistent, ${fc.below} below, ${fc.above} above, ${fc.collecting} collecting${judged.length ? ` · ${judged.map(r => `${r.tier} ${r.strategy} ${pct(r.meanR)} live [${r.ci95[0].toFixed(2)}, ${r.ci95[1].toFixed(2)}] vs ${pct(r.expected)} tested: ${r.verdict}`).join(' · ')}` : ''}`);
+    }
     if (f) lines.push(`- Forward test (normal book): ${f.trades} trades over ${f.weeks ?? '?'} weeks, mean ${f.meanR.toFixed(2)}R`);
     if (exchange.live) lines.push(`- Real money: LOCKED, ${exchange.live.met}/${exchange.live.total}; next: ${(exchange.live.conditions.find(c => !c.ok) || { text: 'all met: owner decides' }).text}`);
     const execution = exchange.execution && exchange.execution.coins ? exchange.execution : null;

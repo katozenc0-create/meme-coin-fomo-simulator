@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.40.0: forward vs backtest
+
+- New, information only: `forwardVsBacktest` compares each tier x strategy's live trades (both books) with its walk-forward expectation. The rule was fixed in advance: 10+ trades over 2+ weeks, then the weekly block-bootstrap 95% interval reads `consistent`, `below` or `above`; fewer trades read `collecting`. It appears in the status (`forwardCheck`) and the daily report. The evidence gate is unchanged.
+- On the live state (14 Dec): 4 consistent, 1 above (core breakout +0.22R live vs −0.12R tested, which shows how unsure one backtest is), 0 below, 5 collecting.
+
 ## 2.39.4: Pages deploy on Node 24
 
 - The Pages workflow pinned `actions/configure-pages` v5.0.0 and `actions/upload-pages-artifact` v3.0.1, which still target Node.js 20; GitHub warned on every deploy that it forces them onto Node 24. Pinned to v6.0.0 and v5.0.0 (both Node 24, by commit SHA). The site has no dotfiles to publish, so v5 leaving hidden files out of the artifact changes nothing.

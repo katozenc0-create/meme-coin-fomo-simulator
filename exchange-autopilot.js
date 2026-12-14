@@ -869,6 +869,8 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
       strategies: strategiesStatus(state.model, state.history, 'core', drawdownNow),
       satellite: state.model.satellite ? { symbols: state.model.satellite.symbols, strategies: strategiesStatus(state.model.satellite, state.history, 'satellite', drawdownNow) } : null
     } : null,
+    // Forward vs backtest (information only): each strategy's live trades against its walk-forward expectation.
+    forwardCheck: state.model ? X.forwardVsBacktest(state.history, { core: state.model.strategies, satellite: state.model.satellite ? state.model.satellite.strategies : {} }, { now }) : null,
     health: healthOf(state, now),
     market: market ? { ...market, since: market.since ? new Date(market.since).toISOString() : null } : null,
     // Macro, information only: the dollar's and gold's change over 20 complete days (percent).
