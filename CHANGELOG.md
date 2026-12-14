@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.39.4: Pages deploy on Node 24
+
+- The Pages workflow pinned `actions/configure-pages` v5.0.0 and `actions/upload-pages-artifact` v3.0.1, which still target Node.js 20; GitHub warned on every deploy that it forces them onto Node 24. Pinned to v6.0.0 and v5.0.0 (both Node 24, by commit SHA). The site has no dotfiles to publish, so v5 leaving hidden files out of the artifact changes nothing.
+
 ## 2.39.3: the report says why the news is missing
 
 - The daily report's news line said "asked less often until it answers" for every failure. Since 2.39.2 a busy GDELT (429 or a connect timeout) is asked again every 10 minutes, so the line now says "busy, not down: asked again every 10 minutes" for those, and keeps the old words for real failures.
