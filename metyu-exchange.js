@@ -1009,6 +1009,37 @@
     return { trades: rs.length, weeks: groups.length, wins: rs.filter(r => r > 0).length, meanR: mean(rs), ci, ci95, tests, open: enough && ci[0] > 0 };
   }
 
+  // ---------- forward vs backtest (information only): does each strategy live up to its test? ----------
+  /**
+   * For each tier x strategy, the forward trades (both books: the learning book trades the same
+   * signals at small stakes, and R is per unit of risk) against what the walk-forward test expects
+   * (`gate.meanR`, out of sample). Rules fixed in advance (14 Dec 2026): a verdict needs
+   * FORWARD_CHECK.minTrades trades over FORWARD_CHECK.minWeeks weeks; then the weekly block-
+   * bootstrap 95% interval of the live mean either holds the expectation ('consistent'), lies wholly
+   * under it ('below': the test promised more than the market gives) or wholly over it ('above').
+   * It decides nothing: the gate stays the only way into the normal book.
+   * models: { core: { name: strategyStatus }, satellite: {...} } with gate.meanR (and gate.costs2x).
+   */
+  const FORWARD_CHECK = Object.freeze({ minTrades: 10, minWeeks: 2 });
+  function forwardVsBacktest(history, models, { now = Date.now() } = {}) {
+    const rows = [];
+    for (const [tier, strategies] of Object.entries(models || {})) {
+      for (const [name, s] of Object.entries(strategies || {})) {
+        if (!s || !s.gate || !finite(s.gate.meanR)) continue;
+        const trades = (history || []).filter(t => t.strategy === name && (t.tier || 'core') === tier && finite(t.r) && t.risk > 0 && Date.parse(t.closedAt || t.openedAt) <= now);
+        if (!trades.length) continue;
+        const ev = evidenceOfTrades(trades, { tests: 1, minTrades: FORWARD_CHECK.minTrades, minWeeks: FORWARD_CHECK.minWeeks });
+        const expected = s.gate.meanR;
+        const enough = ev.trades >= FORWARD_CHECK.minTrades && ev.weeks >= FORWARD_CHECK.minWeeks;
+        const verdict = !enough ? 'collecting' : ev.ci95[1] < expected ? 'below' : ev.ci95[0] > expected ? 'above' : 'consistent';
+        rows.push({ tier, strategy: name, trades: ev.trades, weeks: ev.weeks, learning: trades.filter(t => t.learning).length, meanR: ev.meanR, ci95: ev.ci95, expected, expected2x: s.gate.costs2x && finite(s.gate.costs2x.meanR) ? s.gate.costs2x.meanR : null, gateOpen: !!s.gate.open, verdict });
+      }
+    }
+    rows.sort((a, b) => b.trades - a.trades);
+    const count = v => rows.filter(r => r.verdict === v).length;
+    return { rule: FORWARD_CHECK, strategies: rows.length, consistent: count('consistent'), below: count('below'), above: count('above'), collecting: count('collecting'), rows };
+  }
+
   // ---------- data check (information only): what a single bad print could do to a backtest ----------
   /**
    * Checks one coin's bars (oldest first, already normalised): missing bars (a gap longer than one
@@ -1373,7 +1404,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, FORWARD_CHECK, forwardVsBacktest, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

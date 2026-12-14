@@ -1380,3 +1380,38 @@ test('lesson 3 Dec 2026: the five shorts that were in profit at 12:00 UTC no lon
     assert.ok(exitR > t.closedR, `${t.symbol}: better than what happened`);
   }
 });
+
+test('forward vs backtest: each strategy live against its walk-forward expectation (information only)', () => {
+  const W = 7 * X.DAY;
+  const start = Date.UTC(2026, 10, 2);
+  const trades = (strategy, tier, rs, learning = true) => rs.map((r, i) => ({ strategy, tier, r, risk: 10, learning, openedAt: new Date(start + (i % 4) * W + i * X.HOUR).toISOString(), closedAt: new Date(start + (i % 4) * W + i * X.HOUR + 3 * X.HOUR).toISOString() }));
+  const history = [
+    ...trades('trend', 'core', Array.from({ length: 20 }, (_, i) => (i % 2 ? .3 : -.2))),             // mean +0.05R, wide
+    ...trades('breakout', 'core', Array.from({ length: 20 }, (_, i) => -.6 - (i % 3) * .05)),        // far below a +0.20R test
+    ...trades('trend', 'satellite', Array.from({ length: 20 }, (_, i) => .5 + (i % 2) * .1), false), // far above a -0.10R test
+    ...trades('reversion', 'core', [.4, -.2, .1])                                                    // too few
+  ];
+  const gate = meanR => ({ gate: { meanR, open: false, costs2x: { meanR: meanR - .08 } } });
+  const models = { core: { trend: gate(.02), breakout: gate(.2), reversion: gate(.1), trend4h: gate(.1) }, satellite: { trend: gate(-.1) } };
+  const check = X.forwardVsBacktest(history, models, { now: start + 30 * W });
+  const row = (tier, name) => check.rows.find(r => r.tier === tier && r.strategy === name);
+  assert.equal(row('core', 'trend').verdict, 'consistent');
+  assert.equal(row('core', 'breakout').verdict, 'below', 'the market gives much less than the test promised');
+  assert.equal(row('satellite', 'trend').verdict, 'above');
+  assert.equal(row('satellite', 'trend').learning, 0, 'normal-book trades count as well');
+  assert.equal(row('core', 'reversion').verdict, 'collecting', `${X.FORWARD_CHECK.minTrades}+ trades needed`);
+  assert.equal(row('core', 'trend4h'), undefined, 'a strategy without forward trades is not listed');
+  assert.equal(row('core', 'breakout').weeks, 4);
+  assert.ok(Math.abs(row('core', 'breakout').expected2x - .12) < 1e-9);
+  assert.deepEqual([check.consistent, check.below, check.above, check.collecting, check.strategies], [1, 1, 1, 1, 4]);
+  // One week is not enough, however many trades.
+  const oneWeek = history.filter(t => t.strategy === 'breakout').map(t => ({ ...t, openedAt: new Date(start + 3600e3).toISOString() }));
+  assert.equal(X.forwardVsBacktest(oneWeek, models, { now: start + W }).rows[0].verdict, 'collecting');
+  // Trades closed after `now` are not counted.
+  assert.equal(X.forwardVsBacktest(history, models, { now: start }).strategies, 0);
+  // The daily report lists the verdicts.
+  const { report } = require('../scripts/daily-report.js');
+  const text = report({ exchange: { available: true, account: { equity: 10000, bankroll: 10000, peak: 10000, trades: 0 }, positions: [], history: [], forwardCheck: check }, polymarket: null, now: start + 30 * W });
+  assert.match(text, /Forward vs backtest \(information only; a verdict needs 10\+ trades over 2\+ weeks\): 1 consistent, 1 below, 1 above, 1 collecting/);
+  assert.match(text, /core breakout -0\.\d\dR live \[-0\.\d\d, -0\.\d\d\] vs \+0\.20R tested: below/);
+});
