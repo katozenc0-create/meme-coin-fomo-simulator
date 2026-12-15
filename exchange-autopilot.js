@@ -303,7 +303,7 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
   // Busy, not down: a 429, or a connection GDELT did not accept within 10 s (the same load: from a
   // shared address, the 429s themselves take 10-12 s to arrive).
   // A bare "fetch failed" is a state written before the cause was logged (10 Dec 2026: the same timeouts).
-  const NEWS_BUSY = /\bHTTP 429\b|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|TimeoutError|aborted due to timeout|^fetch failed$/;
+  const NEWS_BUSY = X.NEWS_BUSY;
   async function refreshNews() {
     if (!opts.news) return;
     // GDELT allows one request every 5 s PER ADDRESS, and a cloud runner shares its address with

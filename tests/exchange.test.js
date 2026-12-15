@@ -1342,6 +1342,12 @@ test('news: a GDELT rate limit (busy) is retried every 10 minutes; other failure
   state.news.lastError = 'fetch failed'; state.news.triedAt = clock;
   asked.length = 0; clock += 10 * 60000; await pilot.tick();
   assert.equal(asked.length, 1, 'a bare "fetch failed" waits 10 minutes, not 12 h');
+  // A 503 from GDELT's front end after a run of 429s is busy too (15 Dec 2026: it sent the wait to 12 h).
+  state.news.failures = 6; state.news.lastError = 'HTTP 503 from api.gdeltproject.org'; state.news.triedAt = clock;
+  asked.length = 0; clock += 10 * 60000; await pilot.tick();
+  assert.equal(asked.length, 1, 'a 503 waits 10 minutes, whatever the failure count');
+  for (const e of ['HTTP 502 from x', 'HTTP 504 from x']) assert.ok(X.NEWS_BUSY.test(e), e);
+  for (const e of ['HTTP 500 from x', 'HTTP 404 from x', 'fetch failed (ENOTFOUND)']) assert.ok(!X.NEWS_BUSY.test(e), e);
   // Down (any other failure): the back-off, at most 12 h apart.
   down = true;
   asked.length = 0;

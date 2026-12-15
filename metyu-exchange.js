@@ -730,6 +730,12 @@
     return answer.articles.map(a => ({ title: plainText(a.title, 140), domain: plainText(a.domain, 60), url: /^https:\/\/[^\s"'<>]+$/.test(String(a.url || '')) ? String(a.url).slice(0, 300) : null, at: GDELT_TIME(a.seendate) }))
       .filter(a => a.title && finite(a.at));
   }
+  /**
+   * A GDELT failure that means "busy right now", not "down": a 429 (one request per 5 s per shared
+   * address), a 502/503/504 from its overloaded front end (15 Dec 2026: one 503 after five 429s sent
+   * the back-off to 12 h), or a connection it did not accept in time. Asked again in 10 minutes.
+   */
+  const NEWS_BUSY = /\bHTTP (429|502|503|504)\b|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|TimeoutError|aborted due to timeout|^fetch failed$/;
   /** Daily mean tone: [[dayStart, mean]] for the days in the rows. */
   function dailyTone(rows) {
     const days = new Map();
@@ -1404,7 +1410,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, FORWARD_CHECK, forwardVsBacktest, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, NEWS_BUSY, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, FORWARD_CHECK, forwardVsBacktest, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,
