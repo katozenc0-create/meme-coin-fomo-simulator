@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.41.1: a GDELT 503 is busy, not down
+
+- On 14 Dec, after five 429s, GDELT answered once with `HTTP 503`. That counted as "down", and with six failures in a row the back-off sent the next try 12 h away, so the news went unread overnight. Like a 429, a 502, 503 or 504 from GDELT's front end now means busy: it is asked again in 10 minutes. Other failures (DNS, 500, 404) still back off.
+- The engine and the daily report now share one rule (`NEWS_BUSY` in `metyu-exchange.js`), so the report's wording cannot drift from what the agent does.
+
 ## 2.41.0: three non-trend lab families
 
 - The weekly strategy lab gains three families, written down before any run (the owner asked to speed up the search for an edge): volume-climax reversal (1h, 4h), UTC-day range breakout (1h) and failed breakout (1h, 4h). The promotion rule is unchanged.
