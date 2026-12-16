@@ -1365,6 +1365,8 @@ test('news: a GDELT rate limit (busy) is retried every 10 minutes; other failure
   const { report } = require('../scripts/daily-report.js');
   assert.match(report({ exchange: { ...statusOf(state, { now: clock }), news: n }, polymarket: null, now: clock }), /News \(GDELT, information only\): unavailable for 1 tries in a row \(HTTP 429 from api\.gdeltproject\.org\); busy, not down: asked again every 10 minutes/);
   assert.match(report({ exchange: { ...statusOf(state, { now: clock }), news: { ...n, lastError: 'fetch failed (ENOTFOUND)' } }, polymarket: null, now: clock }), /\(fetch failed \(ENOTFOUND\)\); asked less often until it answers/);
+  // Read, but no tone points in the last 24 h (GDELT's timeline lags): said in words, not an empty '()'.
+  assert.match(report({ exchange: { ...statusOf(state, { now: clock }), news: { ...ok, unavailable: false, failures: 0, tone24h: null } }, polymarket: null, now: clock }), /tone n\/a over 24 h \(GDELT has no tone points from the last 24 h\)/);
 });
 
 // ---------- lessons (docs/LESSONS.md): incidents replayed, so they cannot come back ----------
