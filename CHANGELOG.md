@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.41.2: the report says why the tone is missing
+
+- When GDELT answers but has no tone points from the last 24 h (its timeline lags or thins out), the daily report printed `tone n/a over 24 h ()`. It now says `(GDELT has no tone points from the last 24 h)`.
+
 ## 2.41.1: a GDELT 503 is busy, not down
 
 - On 14 Dec, after five 429s, GDELT answered once with `HTTP 503`. That counted as "down", and with six failures in a row the back-off sent the next try 12 h away, so the news went unread overnight. Like a 429, a 502, 503 or 504 from GDELT's front end now means busy: it is asked again in 10 minutes. Other failures (DNS, 500, 404) still back off.
