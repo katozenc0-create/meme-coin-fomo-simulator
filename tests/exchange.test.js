@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const X = require('../metyu-exchange.js');
-const { createExchangeAutopilot, freshState, forwardEvidence, statusOf, loadState, saveState, parseArgs, learnable, healthOf, applyHaltReset, shadowOpen, shadowClose, shadowSummary } = require('../exchange-autopilot.js');
+const { createExchangeAutopilot, freshState, forwardEvidence, statusOf, loadState, saveState, parseArgs, learnable, healthOf, applyHaltReset, shadowOpen, shadowClose, shadowSummary, funnelCount, funnelSummary } = require('../exchange-autopilot.js');
 
 const H = X.HOUR;
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≈ ${b}`);
@@ -1422,4 +1422,43 @@ test('forward vs backtest: each strategy live against its walk-forward expectati
   const text = report({ exchange: { available: true, account: { equity: 10000, bankroll: 10000, peak: 10000, trades: 0 }, positions: [], history: [], forwardCheck: check }, polymarket: null, now: start + 30 * W });
   assert.match(text, /Forward vs backtest \(information only; a verdict needs 10\+ trades over 2\+ weeks\): 1 consistent, 1 below, 1 above, 1 collecting/);
   assert.match(text, /core breakout -0\.\d\dR live \[-0\.\d\d, -0\.\d\d\] vs \+0\.20R tested: below/);
+});
+
+test('entry funnel counts why signals did or did not trade, keeps 30 days, and names the strategy nearest its gate', () => {
+  const state = freshState();
+  const day = Date.parse('2026-12-01T12:00:00Z');
+  funnelCount(state, day, 'signals');
+  funnelCount(state, day, 'gateClosed');
+  funnelCount(state, day, 'signals');
+  funnelCount(state, day, 'risk', 'no free margin');
+  funnelCount(state, day, 'risk', 'cool-down after a loss (6 h)');
+  funnelCount(state, day, 'fomc');
+  for (let i = 1; i <= 35; i++) funnelCount(state, day + i * 86400000, 'signals');
+  assert.equal(Object.keys(state.funnel).length, 30, 'only the last 30 days are kept');
+  assert.ok(!state.funnel['2026-12-01'], 'the oldest day was dropped');
+
+  const fresh = freshState();
+  funnelCount(fresh, day, 'signals');
+  funnelCount(fresh, day, 'risk', 'no free margin');
+  funnelCount(fresh, day, 'risk', 'cool-down after a loss (6 h)');
+  funnelCount(fresh, day, 'risk', 'cool-down after a loss (12 h)');
+  fresh.history = [
+    { learning: true, openedAt: '2026-11-30T00:00:00Z' },
+    { learning: false, openedAt: '2026-11-16T00:00:00Z' },
+    { learning: false, openedAt: '2026-11-13T00:00:00Z' }
+  ];
+  const gate = (meanR, low, open = false) => ({ gate: { open, trades: 200, weeks: 30, meanR, ci: [low, low + .5] } });
+  fresh.model = { strategies: { trend: gate(-.07, -.2), emaCross4hMood: gate(.13, -.17), trend4hCalm: gate(.06, -.19) }, satellite: { strategies: { breakout: gate(.2, -.1) } } };
+  const summary = funnelSummary(fresh, { now: Date.parse('2026-12-21T00:00:00Z') });
+  assert.equal(summary.totals.signals, 1);
+  assert.equal(summary.totals.risk, 3);
+  assert.equal(summary.totals.reasons['cool-down after a loss'], 2, 'reasons are grouped without their numbers');
+  assert.equal(summary.totals.reasons['no free margin'], 1);
+  assert.equal(summary.lastGatedAt, '2026-11-16T00:00:00Z', 'learning-book trades are not normal-book trades');
+  assert.equal(summary.daysSinceGated, 35);
+  assert.equal(summary.openGates, 0);
+  assert.equal(summary.strategies, 4);
+  assert.deepEqual(summary.nearest.map(c => c.strategy), ['breakout', 'emaCross4hMood', 'trend4hCalm']);
+  assert.equal(summary.nearest[0].tier, 'satellite');
+  assert.ok(statusOf(fresh, { now: Date.parse('2026-12-21T00:00:00Z') }).entryFunnel, 'the public status carries the funnel');
 });

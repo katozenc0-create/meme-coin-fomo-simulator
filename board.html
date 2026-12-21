@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/pol5Zoz8JD6m7UKPsrslg0roPEuwLYzYfs04OyU10c=' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-i54PvGwDoLuketcgg2owOlkq0LR2xMtB9cGoXMM59lA=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0e13" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -524,6 +524,11 @@
       <p class="note" id="exShadow" hidden></p>
       <h3>Open positions</h3>
       <ul class="trades" id="exPositions"></ul>
+      <div id="exWhyBox" hidden>
+        <h3 id="exWhyHead">Why so few normal-book trades</h3>
+        <p class="note" id="exWhy"></p>
+        <ul class="lock-list" id="exWhyList"></ul>
+      </div>
       <h3>Strategies · evidence gate (out of sample, after costs)</h3>
       <ul class="ex-strats" id="exStrategies"></ul>
       <h3>Last trades</h3>
@@ -641,7 +646,7 @@
       const SLOTS = 8;
       const DEMO_STEPS = 120;
       const DEMO_QUESTIONS = ['Will the harbour stadium vote pass?', 'Will Team Aurora win the final?', 'Will inflation print above 3%?', 'Will the rover land on schedule?', 'Will the indie film win best picture?', 'Will the transit strike end this week?', 'Will the new phone ship before the holidays?', 'Will the mayor approve the bike lanes?', 'Will the comet be visible to the naked eye?', 'Will the merger clear regulators?', 'Will the rookie make the all-star team?', 'Will the bridge reopen by Friday?'];
-      const formatMoney = value => `${value < 0 ? '-' : ''}$${Math.abs(value).toLocaleString(undefined, { maximumFractionDigits: Math.abs(value) < 100 ? 2 : 0 })}`;
+      const formatMoney = value => `${value < 0 ? '-' : ''}$${Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: Math.abs(value) < 100 ? 2 : 0 })}`;
       const cents = value => `${(value * 100).toFixed(1)}¢`;
       const pct = value => `${(value * 100).toFixed(1)}%`;
 
@@ -987,6 +992,34 @@
       // (30+ trades, interval above 0) still decides, however long that takes.
       const TRAINING_DAYS = 3;
       let autopilotStatus = null;                              // the 24/7 Polymarket autopilot, for the terminal
+      // Why signals did or did not become normal-book trades (the agent's entryFunnel). Text only.
+      function renderWhy(funnel, live) {
+        const box = $('#exWhyBox');
+        box.hidden = !funnel;
+        if (!funnel) return;
+        const r = value => `${value >= 0 ? '+' : ''}${value.toFixed(2)}R`;
+        const t = funnel.totals || {};
+        const since = funnel.daysSinceGated;
+        $('#exWhyHead').textContent = funnel.openGates ? 'Normal-book trades: a gate is open' : `Why no normal-book trades${since !== null ? ` for ${since} day${since === 1 ? '' : 's'}` : ''}`;
+        $('#exWhy').textContent = funnel.openGates
+          ? `${funnel.openGates} of ${funnel.strategies} strategies passed their evidence gate, so their signals trade the normal book.`
+          : `None of the ${funnel.strategies} strategies has passed its evidence gate: out of sample and after costs, the lower end of its corrected interval must be above 0R. Until one does, signals only feed the learning book, and those trades do not count toward the real-money lock.`;
+        const list = $('#exWhyList');
+        list.replaceChildren();
+        const add = text => { const li = document.createElement('li'); li.textContent = text; list.appendChild(li); };
+        if (funnel.days) {
+          const gateStopped = (t.gateClosed || 0) + (t.learning || 0);
+          add(`Last ${funnel.days} day${funnel.days === 1 ? '' : 's'}: ${t.signals || 0} signals · ${gateStopped} stopped by a closed gate (${t.learning || 0} of them went to the learning book) · ${t.risk || 0} stopped by the risk rules · ${t.fomc || 0} by the FOMC rule · ${t.gated || 0} normal-book trades.`);
+          const reasons = Object.entries(t.reasons || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+          if (reasons.length) add(`Risk rules that stopped most: ${reasons.map(([reason, n]) => `${reason} (${n})`).join(', ')}.`);
+        } else add('Counting starts with the next signal.');
+        for (const c of funnel.nearest || []) {
+          add(`${c.strategy}${c.tier === 'core' ? '' : ` [${c.tier}]`}: ${c.open ? 'gate open' : `mean ${r(c.meanR)}, lower end ${r(c.ciLow)}`} · ${c.trades} test trades over ${c.weeks} weeks`);
+        }
+        if (funnel.lastGatedAt) add(`Last normal-book trade opened ${new Date(funnel.lastGatedAt).toLocaleDateString()}.`);
+        const missing = live && Array.isArray(live.conditions) ? live.conditions.filter(c => !c.ok) : [];
+        if (live && missing.length) add(`Real-money lock ${live.met}/${live.total}: the ${live.met} met conditions do not open it; still missing: ${missing.map(c => c.text).join('; ')}.`);
+      }
       // How alive an autopilot is, from its last tick: the real-time runner (scripts/realtime.sh)
       // ticks every minute and publishes every 5; GitHub Actions ticks on a best-effort schedule.
       function liveness(lastTick, paused) {
@@ -1099,7 +1132,7 @@
         if (ON_PAGES) return publishedUrls('exchange-status.json');
         return ['/api/exchange/status'];
       }
-      const usd = value => (!Number.isFinite(value) ? '—' : value >= 1000 ? `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : value >= 1 ? `$${value.toFixed(value >= 100 ? 2 : 3)}` : `$${value.toPrecision(4)}`);
+      const usd = value => (!Number.isFinite(value) ? '—' : value >= 1000 ? `$${value.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : value >= 1 ? `$${value.toFixed(value >= 100 ? 2 : 3)}` : `$${value.toPrecision(4)}`);
       const rText = value => `${value >= 0 ? '+' : ''}${value.toFixed(2)}R`;
       let exchangeStatus = null;
       let accountAsked = false;   // on GitHub Pages the sealed account box is fetched once, when linked
@@ -1227,6 +1260,7 @@
         const satelliteGates = status.model && status.model.satellite ? Object.values(status.model.satellite.strategies) : [];
         $('#exGates').textContent = strategies.length ? `${openGates}/${strategies.length} open${satelliteGates.length ? ` · new coins ${satelliteGates.filter(s => s.gate.open).length}/${satelliteGates.length}` : ''}` : 'not trained';
         $('#exTick').textContent = status.lastTick ? new Date(status.lastTick).toLocaleTimeString() : '—';
+        renderWhy(status.entryFunnel, status.live);
         // Execution check: costs from each coin's measured Coinbase order book (never below the floor).
         const execution = status.execution && status.execution.coins ? status.execution : null;
         const measured = execution ? Object.entries(execution.coins).filter(([, c]) => c.samples >= execution.minSamples) : [];
@@ -1236,7 +1270,7 @@
           const dearer = measured.filter(([, c]) => c.charged > execution.floor).sort((a, b) => b[1].charged - a[1].charged);
           const liveMedian = measured.map(([, c]) => c.live).sort((a, b) => a - b)[Math.floor(measured.length / 2)];
           const fundingDearer = measured.filter(([, c]) => c.fundingPer8h > execution.fundingFloor).length;
-          $('#exExec').textContent = `Execution check (real ${execution.venueName || 'Coinbase spot'} order books, $${execution.probeUsd.toLocaleString()} paper size, ${measured.length} coins measured): `
+          $('#exExec').textContent = `Execution check (real ${execution.venueName || 'Coinbase spot'} order books, $${execution.probeUsd.toLocaleString('en-US')} paper size, ${measured.length} coins measured): `
             + (dearer.length ? `${dearer.length} cost more than the ${pct(execution.floor)} floor and are charged their measured cost (worst ${dearer.slice(0, 3).map(([symbol, c]) => `${symbol} ${pct(c.charged)}`).join(', ')}).` : `every coin costs no more than the ${pct(execution.floor)} floor.`)
             + ` A $${execution.liveProbeUsd} order would pay a median ${pct(liveMedian)}.`
             + (execution.fundingFloor !== undefined && measured.some(([, c]) => c.fundingSamples) ? ` Funding: ${fundingDearer ? `${fundingDearer} coin${fundingDearer === 1 ? '' : 's'} charged above` : 'all at'} the ${pct(execution.fundingFloor)} per 8 h floor.` : '')
@@ -1395,7 +1429,7 @@
         $('#acApprovals').hidden = !approvalsList;
         $('#acApprovals').className = `note ${approvalsList && approvalsList.length ? 'negative' : 'sec-ok'}`;
         $('#acApprovals').textContent = !approvalsList ? '' : approvalsList.length
-          ? `⚠ Open token approvals (revoke in your wallet app): ${approvalsList.map(a => `${MetyuWallet.shortAddress(a.mint)} → ${MetyuWallet.shortAddress(a.delegate)} may move ${a.amount.toLocaleString()}`).join('; ')}`
+          ? `⚠ Open token approvals (revoke in your wallet app): ${approvalsList.map(a => `${MetyuWallet.shortAddress(a.mint)} → ${MetyuWallet.shortAddress(a.delegate)} may move ${a.amount.toLocaleString('en-US')}`).join('; ')}`
           : '✓ No open token approvals: no other address can move your tokens.';
         // The Fomo app's perps account: margin, positions, and API agents allowed to trade for it.
         const perps = snapshot.perps || null;
@@ -1415,7 +1449,7 @@
             value.textContent = `${position.pnl >= 0 ? '+' : '−'}${formatMoney(Math.abs(position.pnl))}`;
             const detail = document.createElement('span');
             detail.className = 'detail';
-            detail.textContent = `${position.size.toLocaleString(undefined, { maximumFractionDigits: 6 })} @ ${position.entry.toLocaleString()} · value ${formatMoney(position.value)}${position.liquidation ? ` · liq. ${position.liquidation.toLocaleString()}` : ''}`;
+            detail.textContent = `${position.size.toLocaleString('en-US', { maximumFractionDigits: 6 })} @ ${position.entry.toLocaleString('en-US')} · value ${formatMoney(position.value)}${position.liquidation ? ` · liq. ${position.liquidation.toLocaleString()}` : ''}`;
             item.append(name, value, detail);
             return item;
           }));
@@ -1430,7 +1464,7 @@
           value.textContent = balance.usd === null ? 'no USD price' : formatMoney(balance.usd);
           const detail = document.createElement('span');
           detail.className = 'detail';
-          detail.textContent = `${balance.total.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${balance.asset}${balance.locked > 0 ? ` · ${balance.locked.toLocaleString(undefined, { maximumFractionDigits: 8 })} in orders` : ''}`;
+          detail.textContent = `${balance.total.toLocaleString('en-US', { maximumFractionDigits: 8 })} ${balance.asset}${balance.locked > 0 ? ` · ${balance.locked.toLocaleString('en-US', { maximumFractionDigits: 8 })} in orders` : ''}`;
           item.append(name, value, detail);
           return item;
         }));
@@ -1601,7 +1635,7 @@
             value.textContent = `${position.pnl >= 0 ? '+' : '−'}${formatMoney(Math.abs(position.pnl))}`;
             const detail = document.createElement('span');
             detail.className = 'detail';
-            detail.textContent = `${position.size.toLocaleString(undefined, { maximumFractionDigits: 6 })} @ ${position.entry.toLocaleString()} · value ${formatMoney(position.value)}${position.liquidation ? ` · liq. ${position.liquidation.toLocaleString()}` : ''}`;
+            detail.textContent = `${position.size.toLocaleString('en-US', { maximumFractionDigits: 6 })} @ ${position.entry.toLocaleString('en-US')} · value ${formatMoney(position.value)}${position.liquidation ? ` · liq. ${position.liquidation.toLocaleString()}` : ''}`;
             item.append(name, value, detail);
             return item;
           }));
@@ -1791,7 +1825,7 @@
       let termSource = 'auto';
       try { termSource = localStorage.getItem(TERM_SOURCE_KEY) || 'auto'; } catch (error) { /* ignore */ }
       const termTime = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });   // 24 h: fits the log column
-      const usdTerm = value => (!Number.isFinite(value) ? '—' : value >= 1000 ? `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : value >= 1 ? `$${value.toFixed(value >= 100 ? 2 : 3)}` : `$${value.toPrecision(4)}`);
+      const usdTerm = value => (!Number.isFinite(value) ? '—' : value >= 1000 ? `$${value.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : value >= 1 ? `$${value.toFixed(value >= 100 ? 2 : 3)}` : `$${value.toPrecision(4)}`);
       function termSources() {
         const list = [];
         if (exchangeStatus) list.push(['exchange', '24/7 · crypto']);

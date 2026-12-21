@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.42.0: the board says why there are so few normal-book trades
+
+- The exchange agent closed 6 normal-book trades in its first 38 days, all between 13 and 16 Nov, while the real-money lock needs 30. The cause: since 16 Nov none of the strategies has passed its evidence gate (the corrected interval's lower end stays below 0R), so every signal goes to the learning book or is only watched.
+- The agent now counts, per UTC day for 30 days, the signals it saw and what stopped each one: a closed evidence gate, the risk rules (grouped by reason), or the FOMC rule, and the positions opened per book. `exchange-status.json` publishes the sum as `entryFunnel`, with the last normal-book trade and the three strategies nearest their gate.
+- The Live Board shows it above the strategies list. Information only: no rule, gate or size changed.
+- Numbers on the board follow one format (en-US) on every phone. On a Turkish phone, money used the phone's format ($10.145 for ten thousand, -$53,27) while prices used a dot ($1.004 for one dollar), so the same line mixed both and a price could read as a thousand.
+
 ## 2.41.2: the report says why the tone is missing
 
 - When GDELT answers but has no tone points from the last 24 h (its timeline lags or thins out), the daily report printed `tone n/a over 24 h ()`. It now says `(GDELT has no tone points from the last 24 h)`.
