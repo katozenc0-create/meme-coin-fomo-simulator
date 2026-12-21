@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-NKze2A16TZ044yOImx8OWOVLDRgTwxQkGiE0ceCbY7k=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0dFvobo4xI/fyrsJH7OuDpMUDizUwXlt90cn3/bBu0s=' 'sha256-2BKBExsdAkxnumJjAs1quP8vPS6ZvpCRNeX+WCnhgS4=' 'sha256-kB0Hnh2tzOb/pIjGsEmIWTn/9pG4Yoic1UbU3OQfLmw=' 'sha256-pTBPvQvrBL+S9htZof73NhZyX5R1k9UPYFfBeiJYzuo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://gamma-api.polymarket.com https://clob.polymarket.com https://raw.githubusercontent.com https://api.exchange.coinbase.com https://api.mainnet-beta.solana.com https://lite-api.jup.ag https://api.jup.ag https://data-api.polymarket.com https://api.github.com https://api.hyperliquid.xyz; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0e13" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -993,7 +993,7 @@
       const TRAINING_DAYS = 3;
       let autopilotStatus = null;                              // the 24/7 Polymarket autopilot, for the terminal
       // Why signals did or did not become normal-book trades (the agent's entryFunnel). Text only.
-      function renderWhy(funnel) {
+      function renderWhy(funnel, live) {
         const box = $('#exWhyBox');
         box.hidden = !funnel;
         if (!funnel) return;
@@ -1017,6 +1017,8 @@
           add(`${c.strategy}${c.tier === 'core' ? '' : ` [${c.tier}]`}: ${c.open ? 'gate open' : `mean ${r(c.meanR)}, lower end ${r(c.ciLow)}`} · ${c.trades} test trades over ${c.weeks} weeks`);
         }
         if (funnel.lastGatedAt) add(`Last normal-book trade opened ${new Date(funnel.lastGatedAt).toLocaleDateString()}.`);
+        const missing = live && Array.isArray(live.conditions) ? live.conditions.filter(c => !c.ok) : [];
+        if (live && missing.length) add(`Real-money lock ${live.met}/${live.total}: the ${live.met} met conditions do not open it; still missing: ${missing.map(c => c.text).join('; ')}.`);
       }
       // How alive an autopilot is, from its last tick: the real-time runner (scripts/realtime.sh)
       // ticks every minute and publishes every 5; GitHub Actions ticks on a best-effort schedule.
@@ -1258,7 +1260,7 @@
         const satelliteGates = status.model && status.model.satellite ? Object.values(status.model.satellite.strategies) : [];
         $('#exGates').textContent = strategies.length ? `${openGates}/${strategies.length} open${satelliteGates.length ? ` · new coins ${satelliteGates.filter(s => s.gate.open).length}/${satelliteGates.length}` : ''}` : 'not trained';
         $('#exTick').textContent = status.lastTick ? new Date(status.lastTick).toLocaleTimeString() : '—';
-        renderWhy(status.entryFunnel);
+        renderWhy(status.entryFunnel, status.live);
         // Execution check: costs from each coin's measured Coinbase order book (never below the floor).
         const execution = status.execution && status.execution.coins ? status.execution : null;
         const measured = execution ? Object.entries(execution.coins).filter(([, c]) => c.samples >= execution.minSamples) : [];
