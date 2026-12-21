@@ -34,8 +34,48 @@ function freshState(options = {}) {
     version: 1, kind: 'exchange', createdAt: null, lastTick: null,
     account: { bankroll, cash: bankroll, peak: bankroll, halted: false, realized: 0, trades: 0, wins: 0, day: null, dayStartEquity: bankroll },
     positions: {}, history: [], log: [], model: null, trainings: [], lastTrainAttempt: 0, stress: null, lastStressAttempt: 0, execution: {}, executionCursor: 0,
-    lastSignalBar: {}, lastLossAt: {}, marks: {}, nextId: 1,
+    lastSignalBar: {}, lastLossAt: {}, marks: {}, nextId: 1, funnel: {},
     shadow: freshShadow()
+  };
+}
+
+// ---------- entry funnel: why signals did or did not become trades ----------
+// Counts per UTC day, kept 30 days: signals seen, those stopped by the FOMC rule, by a closed
+// evidence gate, or by the risk rules (`admit`), and positions opened per book. Information only.
+const FUNNEL_DAYS = 30;
+function reasonKey(text) {
+  return String(text).replace(/\([^)]*\)/g, '').replace(/\$?[\d.,]+%?/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'other';
+}
+function funnelCount(state, at, field, reason) {
+  const day = new Date(at).toISOString().slice(0, 10);
+  const funnel = state.funnel || (state.funnel = {});
+  const row = funnel[day] || (funnel[day] = { signals: 0, fomc: 0, gateClosed: 0, risk: 0, gated: 0, learning: 0, reasons: {} });
+  row[field] = (row[field] || 0) + 1;
+  if (reason) row.reasons[reasonKey(reason)] = (row.reasons[reasonKey(reason)] || 0) + 1;
+  for (const old of Object.keys(funnel).sort().slice(0, -FUNNEL_DAYS)) delete funnel[old];
+}
+/** The funnel summed over its days, the last normal-book trade, and the strategy nearest its gate. */
+function funnelSummary(state, { now = Date.now() } = {}) {
+  const days = Object.entries(state.funnel || {}).sort(([a], [b]) => a.localeCompare(b));
+  const totals = { signals: 0, fomc: 0, gateClosed: 0, risk: 0, gated: 0, learning: 0, reasons: {} };
+  for (const [, row] of days) {
+    for (const key of ['signals', 'fomc', 'gateClosed', 'risk', 'gated', 'learning']) totals[key] += row[key] || 0;
+    for (const [reason, n] of Object.entries(row.reasons || {})) totals.reasons[reason] = (totals.reasons[reason] || 0) + n;
+  }
+  const lastGated = (state.history || []).filter(trade => !trade.learning).map(trade => trade.openedAt).sort().pop() || null;
+  const candidates = [];
+  for (const [tier, model] of [['core', state.model], ['satellite', state.model && state.model.satellite]]) {
+    for (const [name, s] of Object.entries((model && model.strategies) || {})) {
+      const gate = s && s.gate;
+      if (!gate || !Array.isArray(gate.ci)) continue;
+      candidates.push({ tier, strategy: name, open: !!gate.open, trades: gate.trades, weeks: gate.weeks, meanR: gate.meanR, ciLow: gate.ci[0] });
+    }
+  }
+  candidates.sort((a, b) => (b.open - a.open) || (b.ciLow - a.ciLow));
+  return {
+    since: days.length ? days[0][0] : null, days: days.length, totals,
+    lastGatedAt: lastGated, daysSinceGated: lastGated ? Math.floor((now - Date.parse(lastGated)) / X.DAY) : null,
+    openGates: candidates.filter(c => c.open).length, strategies: candidates.length, nearest: candidates.slice(0, 3)
   };
 }
 
@@ -525,9 +565,12 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     const eq = equity();
     const riskScale = book === 'gated' ? leverage.scale : 1;
     const verdict = X.admit({ account: state.account, positions: state.positions, symbol, side: signal.side, book, now: now(), lastLossAt: state.lastLossAt, rules, equity: eq, riskScale });
-    if (!verdict.ok) { say('SKIP', `${symbol} ${signal.side} (${strategy}): ${verdict.reasons.join('; ')}`); return null; }
+    if (!verdict.ok) {
+      funnelCount(state, now(), 'risk', verdict.reasons[0]);
+      say('SKIP', `${symbol} ${signal.side} (${strategy}): ${verdict.reasons.join('; ')}`); return null;
+    }
     // The signal was priced off the bar's close; the fill is the live price. Too far away: stale.
-    if (Math.abs(price - bar.c) > opts.maxSignalDriftAtr * atrValue) { say('SKIP', `${symbol} ${signal.side} (${strategy}): price moved more than 1 ATR since the signal bar`); return null; }
+    if (Math.abs(price - bar.c) > opts.maxSignalDriftAtr * atrValue) { funnelCount(state, now(), 'risk', 'price moved more than 1 ATR since the signal bar'); say('SKIP', `${symbol} ${signal.side} (${strategy}): price moved more than 1 ATR since the signal bar`); return null; }
     const shift = price - bar.c;
     const sized = X.sizePosition({ side: signal.side, price, stop: signal.stop + shift, target: signal.target + shift, riskAmount: verdict.riskAmount, maxMargin: verdict.maxMargin, maxLeverage: verdict.maxLeverage, costs: costsOf(symbol) });
     if (!sized) { say('SKIP', `${symbol} ${signal.side} (${strategy}): cannot size within the margin and liquidation limits`); return null; }
@@ -749,22 +792,25 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
         // The economic calendar: no new position around an FOMC statement (the same rule as in training).
         const event = X.eventNear(bar.t + Number(tf) * HOUR);
         if (event !== null) {
+          funnelCount(state, t, 'fomc');
           say('WATCH', `${symbol} ${signal.side} (${name}): FOMC statement ${new Date(event).toISOString().slice(0, 16).replace('T', ' ')} UTC, no new positions from 24 h before to 6 h after`);
           continue;
         }
         signals += 1;
+        funnelCount(state, t, 'signals');
         const review = X.liveReview(state.history, name, rules, tier);
         const gateOpen = !!(trained && trained.gate.open) && !review.demoted;
         const book = gateOpen ? 'gated' : opts.learn && learnable(trained) ? 'learning' : null;
         if (review.demoted && trained && trained.gate.open) say('DEMOTE', `${name}: last ${review.trades} live trades average ${review.meanR >= 0 ? '+' : ''}${review.meanR.toFixed(2)}R (below ${rules.liveDemoteR}R) · ${book ? 'learning book only' : 'not traded'} until they recover`);
         if (!book) {
+          funnelCount(state, t, 'gateClosed');
           say('WATCH', `${symbol} ${signal.side} (${name}${tier === 'core' ? '' : `, ${tier}`}): ${signal.reason} · ${!opts.learn ? 'evidence gate closed' : 'out-of-sample evidence says this strategy loses after costs'}, not traded`);
           continue;
         }
         const drawdown = state.account.peak > 0 ? Math.max(0, 1 - equity() / state.account.peak) : 0;
         const leverage = book === 'gated' ? X.leverageTier({ gate: trained.gate, live: review, drawdown }) : undefined;
         const opened = admitAndOpen({ leverage, symbol, tier, strategy: name, label: `${strategies[name].label}${tier === 'core' ? '' : ` [${tier}]`}`, signal, bar, atrValue: ind.atr[candles.length - 1], price: priceOf(symbol), book, reading });
-        if (opened) break;                                              // one position per coin
+        if (opened) { funnelCount(state, t, book); break; }             // one position per coin
       }
      }
     }
@@ -899,6 +945,7 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     execution: executionOf(state, costs),
     marks: state.marks, positions, history: state.history.slice(0, 100), log: state.log.slice(0, 100), trainings: state.trainings.slice(0, 30),
     forward: { learning: forwardEvidence(state.history, { learning: true, now }), gated: forwardEvidence(state.history, { learning: false, now }) },
+    entryFunnel: funnelSummary(state, { now }),
     // Real money stays locked; this is how far away the conditions are (all trades, both books).
     // Real money would only ever copy the NORMAL book (strategies past their evidence gate), so the
     // lock counts those trades only; the learning book's research trades never count toward it.
@@ -990,4 +1037,4 @@ if (require.main === module) main().catch(error => { console.error(error.message
 
 module.exports = {
   ticketOf, realMoneyPath,
-  executionOf, shadowOpen, shadowClose, shadowSummary, freshShadow, createExchangeAutopilot, learnable, healthOf, applyHaltReset, freshState, makeGetJson, forwardEvidence, statusOf, loadState, saveState, parseArgs, DEFAULTS };
+  executionOf, shadowOpen, shadowClose, shadowSummary, freshShadow, funnelCount, funnelSummary, createExchangeAutopilot, learnable, healthOf, applyHaltReset, freshState, makeGetJson, forwardEvidence, statusOf, loadState, saveState, parseArgs, DEFAULTS };
