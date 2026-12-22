@@ -12,7 +12,7 @@
  * dropped, so nothing else can reach the shell). Exit 0 on success, 1 when GitHub could not be read:
  * the caller then keeps the values it had. The token needs "Variables: read-only" on this repository.
  */
-const KNOWN = ['METYU_PAUSE', 'METYU_LIVE_APPROVED', 'METYU_RESET_HALT', 'METYU_RUNNER'];
+const KNOWN = ['METYU_PAUSE', 'METYU_LIVE_APPROVED', 'METYU_OWNER_OVERRIDE', 'METYU_RESET_HALT', 'METYU_RUNNER'];
 const SAFE_VALUE = /^[A-Za-z0-9 ._:/-]{0,100}$/;
 
 function pickVariables(answer) {

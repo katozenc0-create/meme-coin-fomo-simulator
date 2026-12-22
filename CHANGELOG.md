@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.43.0: the owner's evidence override
+
+- **`METYU_OWNER_OVERRIDE`.** A repository variable only the owner sets (`2026-12-03..2026-12-16 evidence hyperliquid`, at most 14 days). While current it waives the `trades` and `edge` real-money conditions, shown as "WAIVED" with the measured value. Risk, the read-only account, the approval record, `LIVE_LIMITS` and the training days still apply. Read by `autopilot.yml` and `repo-vars.js`; in the status as `override`.
+
 ## 2.42.0: the board says why there are so few normal-book trades
 
 - The exchange agent closed 6 normal-book trades in its first 38 days, all between 13 and 16 Nov, while the real-money lock needs 30. The cause: since 16 Nov none of the strategies has passed its evidence gate (the corrected interval's lower end stays below 0R), so every signal goes to the learning book or is only watched.
