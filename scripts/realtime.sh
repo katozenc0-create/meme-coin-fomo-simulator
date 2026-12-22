@@ -105,6 +105,11 @@ while [ "$stop" = 0 ]; do
     env "${NO_GITHUB[@]}" node account-sync.js --out data/account.enc.json --public-out data/account-public.json || echo "realtime: account sync failed"
     [ "$publish" = 1 ] && { scripts/publish-state.sh data || echo "realtime: publish failed (will retry)"; }
   fi
+  # Once an hour, a few minutes after a publish: start the watchdog, so an alert (a withdrawal, a
+  # silent agent) reaches the owner's phone within the hour, not when GitHub's schedule gets to it.
+  if [ "$publish" = 1 ] && [ $((i % 60)) -eq 3 ]; then
+    env "${NO_SECRETS[@]}" GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" node scripts/watchdog-dispatch.js || true
+  fi
   i=$((i + 1))
   wait_for=$((60 - (SECONDS - started)))
   [ "$wait_for" -lt 5 ] && wait_for=5

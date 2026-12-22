@@ -1,8 +1,263 @@
 # Changelog
 
-## 2.22.0: the owner's evidence override
+## 2.43.0: the owner's evidence override
 
 - **`METYU_OWNER_OVERRIDE`.** A repository variable only the owner sets (`2026-12-03..2026-12-16 evidence hyperliquid`, at most 14 days). While current it waives the `trades` and `edge` real-money conditions, shown as "WAIVED" with the measured value. Risk, the read-only account, the approval record, `LIVE_LIMITS` and the training days still apply. Read by `autopilot.yml` and `repo-vars.js`; in the status as `override`.
+
+## 2.42.0: the board says why there are so few normal-book trades
+
+- The exchange agent closed 6 normal-book trades in its first 38 days, all between 13 and 16 Nov, while the real-money lock needs 30. The cause: since 16 Nov none of the strategies has passed its evidence gate (the corrected interval's lower end stays below 0R), so every signal goes to the learning book or is only watched.
+- The agent now counts, per UTC day for 30 days, the signals it saw and what stopped each one: a closed evidence gate, the risk rules (grouped by reason), or the FOMC rule, and the positions opened per book. `exchange-status.json` publishes the sum as `entryFunnel`, with the last normal-book trade and the three strategies nearest their gate.
+- The Live Board shows it above the strategies list. Information only: no rule, gate or size changed.
+- Numbers on the board follow one format (en-US) on every phone. On a Turkish phone, money used the phone's format ($10.145 for ten thousand, -$53,27) while prices used a dot ($1.004 for one dollar), so the same line mixed both and a price could read as a thousand.
+
+## 2.41.2: the report says why the tone is missing
+
+- When GDELT answers but has no tone points from the last 24 h (its timeline lags or thins out), the daily report printed `tone n/a over 24 h ()`. It now says `(GDELT has no tone points from the last 24 h)`.
+
+## 2.41.1: a GDELT 503 is busy, not down
+
+- On 14 Dec, after five 429s, GDELT answered once with `HTTP 503`. That counted as "down", and with six failures in a row the back-off sent the next try 12 h away, so the news went unread overnight. Like a 429, a 502, 503 or 504 from GDELT's front end now means busy: it is asked again in 10 minutes. Other failures (DNS, 500, 404) still back off.
+- The engine and the daily report now share one rule (`NEWS_BUSY` in `metyu-exchange.js`), so the report's wording cannot drift from what the agent does.
+
+## 2.41.0: three non-trend lab families
+
+- The weekly strategy lab gains three families, written down before any run (the owner asked to speed up the search for an edge): volume-climax reversal (1h, 4h), UTC-day range breakout (1h) and failed breakout (1h, 4h). The promotion rule is unchanged.
+- On the 2018–2024 episodes none is promoted (best: UTC-day breakout −0.02R over 1,082 trades; failed breakout 4h −0.13R). Nothing goes to the gate check. Details in `research/README.md`.
+- The lab now runs 42 variants of 11 families. A new test checks that each family fires on its pattern and only then.
+
+## 2.40.0: forward vs backtest
+
+- New, information only: `forwardVsBacktest` compares each tier x strategy's live trades (both books) with its walk-forward expectation. The rule was fixed in advance: 10+ trades over 2+ weeks, then the weekly block-bootstrap 95% interval reads `consistent`, `below` or `above`; fewer trades read `collecting`. It appears in the status (`forwardCheck`) and the daily report. The evidence gate is unchanged.
+- On the live state (14 Dec): 4 consistent, 1 above (core breakout +0.22R live vs −0.12R tested, which shows how unsure one backtest is), 0 below, 5 collecting.
+
+## 2.39.4: Pages deploy on Node 24
+
+- The Pages workflow pinned `actions/configure-pages` v5.0.0 and `actions/upload-pages-artifact` v3.0.1, which still target Node.js 20; GitHub warned on every deploy that it forces them onto Node 24. Pinned to v6.0.0 and v5.0.0 (both Node 24, by commit SHA). The site has no dotfiles to publish, so v5 leaving hidden files out of the artifact changes nothing.
+
+## 2.39.3: the report says why the news is missing
+
+- The daily report's news line said "asked less often until it answers" for every failure. Since 2.39.2 a busy GDELT (429 or a connect timeout) is asked again every 10 minutes, so the line now says "busy, not down: asked again every 10 minutes" for those, and keeps the old words for real failures.
+
+## 2.39.2: GDELT busy is not GDELT down
+
+- The news (GDELT, information only) had not been read since 4 Dec 2026: 20 failures in a row, all `HTTP 429`. GDELT allows one request every 5 s per address. The runner shares its address with other GDELT users, so a 429 means "busy right now", not "down". From a shared address, 1 try in 6 spaced by 7 s got through.
+- After a failure Metyu waited longer and longer (at most 12 h), so it almost never tried. The timeline covers only 3 days, so 8 days of the day history for the June 2027 news test are lost.
+- A 429, or a connection GDELT does not accept within 10 s (`fetch failed (UND_ERR_CONNECT_TIMEOUT)`: the same load; the 429s themselves take 10–12 s to arrive), is now tried again in **10 minutes**, as often as needed. Network errors now name their cause in the log (`fetch failed (CODE)`) instead of a bare "fetch failed". Any other failure (GDELT down, a changed API) still backs off as before (1 h, 2 h, 4 h, at most 12 h).
+- If only the headlines request is refused, the tone still counts and the last headlines are kept.
+- Information only: nothing Metyu trades depends on the news.
+
+## 2.39.1: one header, not three
+
+- The board said "Metyu Live Board" three times on the iPhone: Safari's title, the top bar and a large heading with a sentence under it. Half of the first screen went to it (the owner's screenshot, 11 Dec 2026). Now there is one slim bar ("Metyu" and three short links: Lab, FOMO, Portfolio ↗), and the live overview starts right under it. The heading stays in the page for screen readers only.
+- Then the top bar went too (the owner: "hide what I circled, it says Metyu everywhere"). The page starts with the live overview; the three links (Prediction lab, FOMO simulator, Portfolio) are in a quiet footer at the bottom. The terminal is titled "Terminal", and its window-bar title is hidden.
+- Cache `metyu-shell-v17`.
+
+## 2.39.0: a professional look for the Live Board
+
+- The board has a new theme, modelled on the dense dark terminals of exchanges (Hyperliquid, Binance) and on Linear and Vercel:
+  - **Colour:** one accent (mint) for actions and live state; green and red only for gains and losses; amber only for real money. The neon lime glow is gone.
+  - **Type:** the system sans-serif (SF Pro on the iPhone) for text, and tabular monospace figures for prices, balances and P&L. It replaces four mixed fonts (Georgia, Impact, Consolas and the system font).
+  - **Surfaces:** hairline borders, soft radii, black shadows, pill badges.
+- On the iPhone the six overview tiles sit in two columns instead of three, so no figure wraps, and the top links scroll sideways in one line.
+- CSS only: every panel, figure and control is where it was, and the page scripts are unchanged. The service-worker cache is `metyu-shell-v16`, so the home-screen app picks up the new look.
+
+## 2.38.0: a live window long enough for the 4-hour EMA200
+
+- The live tick now reads **2,700 hourly bars** (675 four-hour bars) instead of 900. With 900, the 4-hour EMA200 was still 78% the average it starts from, so a live signal could differ from the backtest's. The bias check (2.37.0) found it: ALGO-USD's 4-hour EMA cross on 10 Dec 2026, where the backtest saw a SHORT signal (price below an EMA200 of 0.09276) and the live window saw none (0.09025). With 2,700 bars the two EMA200 values agree to 0.003%.
+- The older bars are kept in `bars.json` next to the state (local, never published). Each tick fetches only the newest page of 300 bars, so Coinbase gets 1 request per coin a minute instead of 3. A new machine, a file more than 200 hours old, or a fallback source fetches the whole window again.
+- The bias check now compares against the 2,700-bar window.
+- The gate, the risk rules and the strategies are unchanged: live signals now match the backtest that earned the strategies their record.
+
+## 2.37.0: the bias check (lookahead and warm-up)
+
+- Each training now checks the two backtest traps that freqtrade's `lookahead-analysis` and `recursive-analysis` tools look for, with Metyu's own code:
+  - **Lookahead:** at 12 recent decision points per coin, every strategy and parameter set must give the same signal when the bars after that point are removed. A strategy that peeks at the future cannot trade live.
+  - **Warm-up:** the live tick reads only 900 hourly bars (225 four-hour bars), while training reads two years. Recursive indicators such as EMA200 depend on where they start, so the same bar must give the same signal from both windows.
+- The daily report has a "Bias check" line, and `model.biasCheck` is in the status. On live data (8 coins, 300 hours) both counts were 0: the live window agrees with the backtest's history.
+- **Information only.** The gate and the risk rules are unchanged.
+
+## 2.36.0: the data check
+
+- Each training now checks the hourly bars it learned from: missing bars (the longest gap and its coin), timestamps out of order, and **suspected bad prints**: a close beyond 10 robust standard deviations (median absolute deviation) that the next close undoes by at least 75%. The daily report has a "Data check" line, and `model.dataCheck` is in the status.
+- Why not every 10σ move: crypto has fat tails. On the live data, 563 hourly moves were beyond 10σ, real ones such as the 3 Feb 2025 fall. Those are only counted. A spike that undoes itself an hour later is the mark of a bad print.
+- **Information only.** Nothing is removed, and nothing Metyu trades changes. From the owner's paper ("How to Build a One-Person Hedge Fund on Claude", Section IV-B).
+
+## 2.35.0: the deflated Sharpe ratio
+
+- Training computes the **deflated Sharpe ratio** (Bailey & López de Prado 2014) of every strategy's unseen trades: the probability that its Sharpe ratio beats the best of N worthless trials. N is every parameter set tried in both tiers (48). The spread of the unseen Sharpe ratios across the tier's strategies stands in for the spread of the trials.
+- The daily report shows how many pass (0.95 would be evidence) and the best one. From the owner's paper ("How to Build a One-Person Hedge Fund on Claude", Table IV, "Selection bias").
+- **Information only.** The gate (weekly block bootstrap, corrected for 18 tests) is unchanged. Per-trade Sharpe ratios ignore that trades of one week move together, so this figure is, if anything, optimistic.
+
+## 2.34.0: the cost stress test (2x costs)
+
+- Training now also settles every unseen (out-of-sample) trade at **twice** its fees, slippage and funding: same entry, same exit, sized at the heavier costs. Each gate gets `costs2x` (mean R, weekly 95% interval, `survives`).
+- The daily report says how many strategies still earn at 2x costs, and adds it to "Closest to a gate". An edge that disappears when costs double is too thin to trust (Novy-Marx & Velikov 2016; the owner's paper "How to Build a One-Person Hedge Fund on Claude", Table IV, "Costs").
+- **Information only.** The gate, the risk rules and the costs Metyu trades with are unchanged.
+
+## 2.33.5: the overview shows only the trading wallet
+
+- As the owner asked (4 Dec 2026), the Live Board's overview now shows only the wallet Metyu would trade with: the Fomo perps account on Hyperliquid.
+- The Fomo main wallet (Solana) and the two-wallet total are no longer on the overview. The main wallet stays in the wallet panel under "All panels", and the server keeps checking it read-only for wallet security.
+- Service worker cache `metyu-shell-v15`.
+
+## 2.33.4: the watchdog runs hourly again, started by the runner
+
+- **The problem.** GitHub's hourly watchdog schedule is best-effort, and from late November 2026 it ran about once a day. The first wallet-law alert, a withdrawal from the perps account at 21:14 UTC on 3 Dec, was in the published state but did not reach the owner's phone overnight.
+- **The fix.** The always-on runner (`scripts/realtime.sh`) now starts the watchdog workflow once an hour (`scripts/watchdog-dispatch.js`, `workflow_dispatch`). The token goes only to that call and is never printed.
+- This needs the runner's GitHub token to have **Actions: read and write** on this repository. Without it GitHub answers 403: the runner logs the reason, and GitHub's schedule remains the fallback.
+
+## 2.33.3: the crowding filter survives a deploy, the preflight counts costs on the venue's coins, and GDELT backs off
+
+- **GDELT** answered 429 every hour from Railway's shared address, and each answer was logged as an alarm. A news failure is now information only, not an alarm. After a failure GDELT is asked less often (1, 2, 4 … at most 12 h) until it answers. `status.news` and the daily report say "unavailable".
+
+- The preflight's "costs measured" item counted QNT, which Hyperliquid does not list and so has no order book to measure. It read 30/31 for good. It now counts the venue's listed coins (30/30). The unlisted coin is still reported under "venue executable".
+
+- **The problem.** Railway starts every deploy with an empty disk, so the 2-year funding history (`funding.json`) was fetched again from scratch, which takes about 2 hours. The crowding filter read 0/30 coins after each push to `main`.
+- **The fix.** Once every coin is filled, the agent writes `funding-snapshot.json`, at most every 6 hours. It is the same history in a lossless compact form: millisecond time deltas and rates in integer 1e-10 units, about 8 MB, about 1.7 MB compressed. `publish-state.sh` saves it to `autopilot-data` and `restore-state.sh` brings it back. A fresh machine starts from it and fetches only the hours since it, one request per coin.
+
+## 2.33.2: wallet law: the owner moves money between accounts by hand
+
+- The owner decided (3 Dec 2026) to make transfers between their own accounts by hand, without tickets. Both tickets from that evening were cancelled unused.
+- Metyu keeps the rest of the law: wallet security and read-only links, no key and no code that can move money (the preflight's `wallet-law` check), and the watchdog's withdrawal alert.
+- The ticket tool stays, and is used only if the owner asks for it again.
+
+## 2.33.1: wallet law: Fomo transfer tickets use Perps → Deposit
+
+- On the first real ticket (3 Dec), Fomo refused a send from the wallet to the perps account: both are the same Fomo account.
+- The tickets between Fomo and Hyperliquid now give the app's own steps: Perps → Deposit, and the Perps section's move back for the reverse. There is no address to copy. The first ticket was cancelled unused.
+
+## 2.33.0: the wallet law
+
+The owner adopted the wallet law for the whole ecosystem (`docs/WALLET-LAW.md`):
+1. Deposits and withdrawals are the owner's only.
+2. Wallet security, links between accounts, and transfers from one to another are Metyu's job, on the owner's command and approval.
+
+- **`metyu-wallet-law.js`:** the law's two articles, `MOVE_PATTERNS`, `transferTicket`, `approveTicket` and `lawCheck`.
+- **Preflight:** a new code check, `wallet-law`. CI fails if code that could move money appears: Hyperliquid fund actions, `approveAgent`, Solana transfer instructions or wallet send calls.
+- **Transfer tickets** (`scripts/transfer-ticket.js`):
+  - only between the owner's linked accounts (Fomo ↔ Hyperliquid), in USDC, at most $100 into the dedicated Hyperliquid account;
+  - made only on the owner's command, approved only by `onaylıyorum <id>` within 24 h;
+  - always `sent: 0`: the owner signs in their own app.
+- **Chain verifier:** it now publishes the time of the last deposit and the last withdrawal (times, never amounts).
+- **Watchdog:** it alerts the owner for 24 h after any withdrawal from the perps account.
+- **Daily report:** a "Wallet law" line.
+- CLAUDE.md, SECURITY.md, STEWARD.md and the readiness page record the law.
+
+## 2.32.0: Polymarket hold check: early exits against holding to resolution (information only)
+
+- Every Polymarket position closed before its market resolved (stop, edge gone, kill-switch, liquidation) is now remembered. When its market resolves, the agent records what holding would have paid next to what the exit made, and logs a `HOLD-CHECK` line.
+- `status.holdCheck` and the daily report show the totals and a bootstrap 95% interval of the difference per $1 of margin. The verdict stays `collecting` until 30 early exits have resolved.
+- Nothing trades on it: the exit rules are unchanged, and a test checks that the check moves no money and no position. The pre-registered test is in `research/README.md`.
+- Polymarket history entries now carry the market `id`.
+- **Why.** A one-off look on 3 Dec 2026 found 10 resolved early exits: −$593 as exited, −$400 had they been held. The difference came from 3 trades, and the exits also cut 4 losers that got worse. That is too few to decide, so the agent now collects the evidence itself.
+
+## 2.31.0: super agent, phase 5: news (GDELT), information only, recorded for a future test
+
+- The agent reads GDELT every hour, with two requests spaced 6 s apart, as GDELT asks: the average tone of English crypto news over 24 h, and the five latest headlines.
+- `status.news` and the daily report show them. Nothing trades on them, and a test checks that news never changes a trade.
+- Headlines are untrusted data. They are kept as plain, trimmed text with markup and control characters removed, and only https links are kept. Their text is never followed.
+- **Why information only.** GDELT's search covers just the last 3 months, so no news rule can be tested on 2 years now. The agent records each complete day's tone (`news.days`, up to 400) to build its own history. The test is pre-registered now, in `research/README.md`, to run once 180 days exist.
+- This sandbox's shared address is rate-limited by GDELT, so the live read is verified on the server (Railway) after deploy.
+
+## 2.30.1: the Live Board always opens on two screens
+
+- The board now opens on exactly two screens, as the owner asked:
+  - the live overview: the two wallets, the market line, the six tiles and the open positions;
+  - the terminal.
+- The last 24 hours, the real-money path and all other panels are hidden.
+- **All panels** now lasts for one visit only and is never remembered. A device that had saved the full layout opens simple again.
+- Service worker cache `metyu-shell-v14`.
+
+## 2.30.0: super agent, phase 4: macro (the dollar and gold), information only
+
+- **Sources.** FRED, Stooq and CoinGecko refuse automated readers from cloud addresses (FRED returns an empty reply), so the S&P 500, the VIX and oil have no source yet. Kraken's public daily bars work: EUR/USD (the dollar) and PAXG/USD (tokenised gold), 720 days each.
+- **Research** (`research/macro.js`, pre-registered and committed before any result). A strong dollar is risk-off: no long while EUR/USD fell more than 2% over 20 complete days. A weak dollar is risk-on: no short while it rose more than 2%. The adoption rule was set in advance: at least 4 of the 5 positive strategies better in both tiers, and none worse by more than 0.01R.
+- **Result: not adopted.** Only 3 of the 5 improved in both tiers, and the worst change was −0.028R (`emaCross4hMood`, core). The satellite tier improved a lot (+0.02 to +0.08R) and the core tier was mixed. The rule is the rule.
+- **Information only.** The agent reads both pairs every 6 hours. `status.macro` and the daily report show the dollar's and gold's 20-day change. Nothing trades on them, and a test checks that a strong dollar does not stop a long.
+
+## 2.29.0: super agent, phase 3: the economic calendar (quiet around the Fed)
+
+- **Research** (`research/events.js`, pre-registered and committed before any result). The source is the Federal Reserve's own FOMC calendar. No new position is taken from 24 h before a statement to 6 h after it. The rule was run once over 2 years: 16 statements, 30 coins, both tiers, through the engine's walk-forward.
+- **Result.** Every positive strategy improved in both tiers, but only slightly (+0.004 to +0.009R). Out of sample, the trades that were held through a statement averaged **−0.21R** (191 trades), against −0.06R for all the others.
+- **Adopted as one shared entry rule**, applied the same way in training (`backtest`, `events: true`) and live. The rule's own wording would have added five filtered copies of the strategies, which would have grown the gate's family from 18 to 28 tests. That bloat is avoided, so `familySize` stays 18.
+- `FOMC_STATEMENTS` holds 2021–2027 from the Fed page, in UTC with US daylight saving. `eventNear` and `nextEvent` are new. Live signals inside the window are logged as WATCH and skipped. `status.events` shows `next`, `quietNow` and `knownUntil`, and so does the daily report. The steward adds each new year when the Fed publishes it (docs/STEWARD.md).
+- **CPI is not covered.** bls.gov refuses automated readers (HTTP 403), so CPI release dates have no checkable source yet.
+
+## 2.28.1: a simpler Live Board (the owner's choice)
+
+- The simple board, which is the default, now shows only:
+  - the two real wallets;
+  - the live figures: equity, today and open/unrealized;
+  - the open positions;
+  - the terminal.
+- The market line, the evidence gates, the real-money status and path, health and the last 24 hours moved under **All panels**. They are still on the page, one tap away.
+- Service worker cache `metyu-shell-v13`.
+
+## 2.28.0: super agent, phase 2: never join a crowded side (Hyperliquid funding)
+
+- **Research** (`research/crowding.js`, pre-registered and committed before any result). The crowd is read from each coin's mean hourly Hyperliquid funding over the previous 24 hours. A long is skipped above 0.00375%/h (crowded, paying longs). A short is skipped below 0 (crowded, paying shorts). The filter was run once over 2 years, 30 coins and both tiers. It lifted 6 of 7 strategies in at least one tier.
+- **Adopted by the pre-registered rule** (better than plain AND positive in both tiers), as two **learning candidates**:
+  - `emaCross4hCrowd`: core +0.042R (220 trades), satellite +0.068R (226);
+  - `trend4hCalmCrowd`: core +0.034R (228), satellite +0.075R (220).
+
+  Both intervals include zero, so only forward trades can prove them. `familySize` goes to 18 (9 × 2), and every gate is corrected for the larger family. The gate itself is unchanged.
+- **Agent.** It fills the funding history in a local `data/funding.json` file (several MB, never published): 10 read-only requests per tick, then one per coin per hour. It retrains as soon as every coin is filled. Until then, the filter stays out of the way. The status and the daily report show `crowd` (coins ready out of total).
+- The research script had a bug: it filtered `trend4hCalm` twice, the second time at the 1h timeframe of its inner call. This was fixed before adoption. The corrected run matches the engine's own numbers exactly.
+
+## 2.27.0: the Live Board shows both real wallets
+
+- The overview now always shows both real wallets: **1 · Main wallet (Solana)** and **2 · Fomo perps (Hyperliquid)**. When both are read, it also shows their combined total. A line that is not linked has a **Link →** button. It opens all panels and puts the cursor in the right field.
+- **One-step linking.** The sealed account snapshot now carries the two public addresses, inside the encrypted box only. Unlocking **My account** with the board passphrase links both wallets on the device. They are kept in that browser only, as with linking by hand.
+- Before the perps account is linked on the device, its line shows what the server sees: the open-position count and the chain check (for example "0 open · chain ✓ reconciled"). The status carries `accountPerps` for this, with counts and the chain status only: no address and no amount.
+- Service worker cache `metyu-shell-v12`.
+
+## 2.26.1: lesson of 3 Dec: the profit lock gets a 0.5R step, and the incident becomes a test
+
+- Replaying the real 3 Dec incident showed that the 0.75R/1R lock saved only 2 of the 5 trades. The other three peaked at 0.62–0.73R on closes.
+- The lock now has a first step: at 0.5R the stop goes to +0.1R. On the 2-year training window this changed the mean by +0.013R per strategy against the two-step lock.
+- `docs/LESSONS.md` is new. Each incident gets its numbers, its root cause, its fix and a test.
+- `tests/fixtures/incident-2026-12-03.json` holds the five trades' real 5-minute bars. A test replays them and fails if a later change lets them close at zero again.
+- `backtest` and `train` accept `profitLock`, so tests can isolate other effects.
+
+## 2.26.0: market mood (Fear & Greed), and a mood-filtered strategy
+
+- The crypto agent now reads the crypto Fear & Greed index: public, read-only, refreshed every 6 h, with a full history since 2018 for training. A day's value is used only after the day has ended.
+- `status.mood` publishes the current reading, and the daily report shows it and what it blocks.
+- New learning candidate `emaCross4hMood`: the 4h EMA cross, but no short below 25 (extreme fear) and no long above 75 (extreme greed).
+  - On the 2-year training window: core +0.10R and satellite +0.07R. The unfiltered cross: +0.02R and +0.04R.
+- `familySize` 12 → 14. The gate is unchanged. Details in `research/README.md`.
+- Equity, dollar, gold and oil sources refuse cloud readers. News (GDELT) has no cheap history. Both come later, as information first.
+
+## 2.25.0: profit lock
+
+- New exit rule `RULES.profitLock`. When a trade's best close reaches +0.75R in profit, the stop moves to +0.25R; at +1R it moves to +0.5R. A trade that was well in profit no longer closes at zero.
+- On 3 Dec, five shorts that had been $18–32 in profit closed at about zero. The ATR trail kept the stop at the entry price until a trade gained more than 2.5 ATR.
+- On the 2-year training window the lock changed the mean by −0.001R (neutral). It applies the same way in backtests, the gate and live paper trading, and the ATR trail still runs on top of it. Details in `research/README.md`.
+
+## 2.24.1: profit given back, measured
+
+- Every closed crypto trade records `peakR`: its best close while open, in R.
+- The daily report adds a line: how many trades that were 0.5R or more in profit ended at or below zero, with the mean peak and the mean exit.
+- Research (owner's observation, 3 Dec):
+  - On the last 142 live trades, 35% of those that reached +0.5R ended at or below zero.
+  - On the 2-year training window, capping targets at +1R in a range changed the mean by +0.007R, which is noise. A break-even stop at +0.5R changed it by −0.016R.
+  - The exits are unchanged. The problem is the edge of the entries. Details in `research/README.md`.
+
+## 2.24.0: a market-regime filter for the 4h trend (learning candidate)
+
+- New strategy `trend4hCalm`: the 4h trend pullback, skipped while Bitcoin's 4-hour trend reads "range".
+- On the training window it improved the 4h trend in both tiers: core −0.06 → −0.02R, satellite −0.04 → +0.05R. The same filter made the breakout worse and the 1h trend only less negative; both stay unfiltered.
+- It was chosen after seeing that window, so it trades in the learning book only, until its own gate decides on forward trades.
+- `familySize` 10 → 12: the gate's correction now covers 6 strategies in 2 tiers. Details in `research/README.md`.
+
+## 2.23.1: one-page real-money readiness
+
+- `docs/REAL-MONEY-READINESS.md` lists:
+  - where each of the 10 plan steps stands, and what has already been built read-only;
+  - the two missing conditions, with the earliest possible date;
+  - what the decision day (7 Dec) tests;
+  - the owner's decisions on record from the conversations.
 
 ## 2.23.0: chain verifier, read-only (real-money plan §7)
 

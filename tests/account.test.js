@@ -581,7 +581,9 @@ test('chain verification: the money identity to the cent, Metyu fills by client 
   assert.equal(V.verify({ address, state, spot, fills: Array.from({ length: V.FILLS_CAP }, () => fills[1]), funding, ledger }).status, 'partial');
   // Public: no amount, no address.
   const pub = V.publicSummary(ok, '2026-12-03T10:00:00Z');
-  assert.deepEqual(Object.keys(pub).sort(), ['checkedAt', 'fills', 'fromMetyu', 'mode', 'reasons', 'status', 'transfers']);
+  assert.deepEqual(Object.keys(pub).sort(), ['checkedAt', 'fills', 'fromMetyu', 'lastDepositAt', 'lastWithdrawalAt', 'mode', 'reasons', 'status', 'transfers']);
+  assert.equal(pub.lastDepositAt, new Date(1).toISOString(), 'a time, never an amount');
+  assert.equal(pub.lastWithdrawalAt, null);
   assert.ok(!JSON.stringify(pub).includes('96.4') && !JSON.stringify(pub).includes(address));
   // Only the read-only info endpoint is ever named in the verifier.
   const source = require('node:fs').readFileSync(require.resolve('../metyu-verify.js'), 'utf8');
@@ -613,4 +615,21 @@ test("owner override: METYU_OWNER_OVERRIDE waives only the evidence conditions, 
   assert.equal(X.ownerOverride('', { now }), null);
   assert.equal(X.liveReadiness({ ...base, override: { ok: false } }).ready, false, 'an invalid record waives nothing');
   assert.equal(X.liveReadiness({ ...base, override: { by: 'owner' } }).ready, false, 'only a checked record counts');
+});
+
+test('the two wallet addresses ride inside the sealed box only, so the board can link both after unlocking', async () => {
+  const HYPER = '0x' + 'ab'.repeat(20);
+  const provider = A.providerFromEnv({ SOLANA_WALLET_ADDRESS: WALLET, HYPERLIQUID_ADDRESS: HYPER });
+  assert.equal(provider.address, WALLET);
+  assert.equal(provider.perpsAddress, HYPER);
+  const stub = { ...provider, balances: async () => [], approvals: async () => [], perps: async () => ({ accountValue: 0, spotUsdc: 0, withdrawable: 0, positions: [], agents: [] }), chain: undefined };
+  const { box, publicInfo, snapshot } = await A.syncAccount({ provider: stub, passphrase: PASS, getJson: async () => ({}), now: () => 0 });
+  assert.deepEqual(snapshot.addresses, { solana: WALLET, hyperliquid: HYPER });
+  assert.deepEqual((await Vault.open(box, PASS)).addresses, { solana: WALLET, hyperliquid: HYPER });
+  const pub = JSON.stringify(publicInfo);
+  assert.ok(!pub.includes(WALLET) && !pub.includes(HYPER) && !JSON.stringify(box).includes(HYPER), 'never in public');
+  // A perps-only link carries just its own address.
+  const alone = A.providerFromEnv({ HYPERLIQUID_ADDRESS: HYPER });
+  const only = await A.syncAccount({ provider: { ...alone, perps: stub.perps, chain: undefined }, passphrase: PASS, getJson: async () => ({}), now: () => 0 });
+  assert.deepEqual(only.snapshot.addresses, { hyperliquid: HYPER });
 });

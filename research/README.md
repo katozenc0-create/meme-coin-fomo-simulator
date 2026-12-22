@@ -255,3 +255,209 @@ The 24h variants had no trades, because daily bars need about 210 days of warm-u
 | MACD momentum 4h | 281 | −0.05 [−0.28, 0.23] | 368 | −0.01 [−0.16, 0.16] |
 
 **Verdict.** All three are negative in both tiers, so none was added; the engine is unchanged. They are recorded in `REJECTED`, and the weekly lab reports them as such, not as new candidates. This is the same lesson as the channel breakout on 26 Nov: the 2018–2024 episodes favour trend-following, and the last two years do not reward it after costs.
+
+## Crypto: three non-trend lab families (14 Dec 2026, none promoted)
+
+**Why.** The owner asked to speed up the search for an edge without loosening the gate. All 4 families promoted so far (channel breakout, Keltner trend, NR7 breakout, MACD momentum) were trend followers, and all 4 lost on the training window. So the three families written down this time are deliberately not trend entries. They and their grids were fixed in `metyu-lab.js` before any run, under the unchanged promotion rule.
+
+| Family | Best variant | Crash | Bear | Bull | Range | All |
+|---|---|---|---|---|---|---|
+| Volume-climax reversal (2.5 ATR bar, 3x volume, then a close back past its middle) | 4h, 3x | +0.28R (4) | — | +0.03R (4) | +0.05R (1) | +0.14R (9 trades: too few) |
+| UTC-day range breakout (00–08 UTC box, with the EMA200) | 1h, stop 2 / target 5 ATR | +0.26R | +0.22R | −0.08R | −0.21R | −0.02R (1,082) |
+| Failed breakout (a new 20/50-bar extreme that closes back inside) | 4h, 20 bars | −0.20R | +0.21R | −0.18R | −0.13R | −0.13R (265) |
+
+**Verdict.** None is promoted, and the other variants are worse (the 1h climax and failed-breakout variants lose −0.20R to −0.33R). Nothing goes to the gate check, and the families are not tuned after the fact: that would be the multiple testing the gate cannot see. They stay in the weekly lab, which now runs 42 variants of 11 families. The UTC-day breakout repeats the pattern seen before: it earns in crashes and bear markets and loses in bull runs and ranges.
+
+## Crypto: "skip trend trades while Bitcoin is in a range" (3 Dec 2026, one learning candidate)
+
+**Why.** The history test shows trend-following losing in flat markets, and the market had been in a range for days. The hypothesis was written down before the run: skip any signal while Bitcoin's 4-hour trend reads "range", known at the bar's close.
+
+**How.** The filtered trend (1h), breakout (1h) and trend4h were added in a scratch branch with `familySize` 16. Then a forced retrain on the live state gave each the gate's out-of-sample result on the training window, next to the unfiltered originals from the same run:
+
+| Strategy | Core: plain → filtered | Satellite: plain → filtered |
+|---|---|---|
+| trend (1h) | −0.09R → −0.05R (822 trades) | −0.07R → −0.05R |
+| breakout (1h) | −0.11R → −0.15R | −0.11R → −0.14R (interval below 0) |
+| trend4h | −0.06R → **−0.02R** (298) | −0.04R → **+0.05R** (245) |
+
+**Verdict.**
+- The filter helps the pullback strategies by about +0.04R.
+- It hurts the breakout, which needs fresh moves out of ranges.
+- No filtered variant passes the gate.
+
+The filtered 4h trend is the only one not negative in both tiers. Following the steward's rule, it joins as a **learning candidate**, `trend4hCalm`, and `familySize` goes from 10 to 12. It was chosen after seeing this window, so only fresh forward trades can prove it, and its own gate decides. The 1h trend and the breakout keep their unfiltered form.
+
+## Crypto: taking profit, re-examined on the live record (3 Dec 2026)
+
+**The owner's observation** after three weeks of watching: trades reach a profit, do not sell, and then close at the low or at a loss.
+
+**Measured on the live record.** For the last 142 closed trades, the best price while open was read from 15-minute Coinbase bars:
+
+| Best point while open | Trades | Ended ≤ 0 | Mean exit |
+|---|---|---|---|
+| reached +0.5R | 89 (63%) | **31 (35%)** | +0.51R |
+| reached +1R | 55 (39%) | 3 | +0.93R (peak +1.48R: 0.55R given back) |
+| reached +1.5R | 21 | 0 | +1.34R |
+
+On these three weeks, closing everything at +1R would have moved the mean from −0.014R to +0.013R. The observation is right for this period, which was mostly a flat market.
+
+**Tested on the training window** (the last ~2 years, out of sample, all 6 strategies in both tiers, each an A/B dry run on the same data):
+
+| Exit rule | Mean change in R per strategy |
+|---|---|
+| In a Bitcoin range, cap the target at +1R | +0.007 (from −0.013 to +0.035; noise) |
+| Move the stop to break-even at +0.5R | −0.016 (worse; satellite reversion −0.22) |
+
+**Verdict.**
+- Over two years, profit-taking rules barely change the result, and the break-even rule hurts.
+- This matches the 2018–2024 exit study.
+- Losers outweigh winners because the entries have no edge after costs; the exits are not the main cause.
+- The exits stay as they are. The edge has to come from entries, which the gate judges, for example the new `trend4hCalm`.
+
+**Now measured on every trade.** Each closed trade records `peakR`, its best close while open. The daily report shows "profit given back", so this can be followed forward instead of judged from a few weeks.
+
+## Crypto: why last night's winners closed at zero, and the profit lock (3 Dec 2026, adopted)
+
+**What happened.** Five shorts had been $18–32 in profit (0.7–1.25R) at 12:00 UTC on 3 Dec, when the market bottomed. A rally between 12:00 and 14:30 closed them at about zero: PEPE +$5, ADA +$5, INJ −$1.5, SOL −$0.4, UNI −$0.8.
+
+**Two causes.**
+1. All five positions were shorts, so one move against them hit them all at once.
+2. The ATR trail moved the stop to break-even at +1.5 ATR, but trailed 2.5 ATR behind the best close. Until a trade gained more than 2.5 ATR, its stop stayed at the entry price, so the whole profit could be given back.
+
+**A/B on the 2-year training window** (forced retrains on the same data, 6 strategies × 2 tiers):
+
+| Rule | Mean change in R per strategy |
+|---|---|
+| Profit lock: at a best close of +0.75R the stop goes to +0.25R; at +1R it goes to +0.5R | −0.001 (neutral) |
+| Tighter trail: 1.5 ATR instead of 2.5 | −0.005 (neutral) |
+
+**Verdict.** Neither rule changes the long-run expectation. The profit lock does exactly what the owner asked for: a trade that was well in profit keeps part of it instead of closing at zero, at no cost to the expectation. It is **adopted** as `RULES.profitLock`, and the ATR trail still runs on top of it. The evidence gate is unchanged: the strategies are now judged with this exit.
+
+## Crypto: market mood, "never with the crowd at an extreme" (3 Dec 2026, one learning candidate)
+
+**Why.** The owner asked for agents that read the wider world, not only prices. The first such input that is free and has a full history is the crypto Fear & Greed index (alternative.me, daily since Feb 2018). Equity, dollar, gold and oil sources (Stooq, CoinGecko) refuse automated readers from cloud addresses. GDELT news works but has no cheap history to test against. Those come later, as information first.
+
+**Pre-registered hypothesis.** Do not join the crowd at an extreme: no short while the index is below 25 (extreme fear), no long above 75 (extreme greed). The day's value is used only after the day has ended. Over the last two years the index was below 25 on 28% of days and above 75 on 3%. On 3 Dec it read 12, while the agents were mostly short, and the next day's rally stopped them out.
+
+**Training window** (out of sample; filtered variants added in a scratch branch, `familySize` 20):
+
+| Strategy | Core: plain → mood-filtered | Satellite: plain → mood-filtered |
+|---|---|---|
+| trend 1h | −0.09 → −0.12R | −0.06 → −0.08R |
+| breakout 1h | −0.12 → −0.13R | −0.11 → −0.10R |
+| trend4h | −0.05 → **+0.06R** | −0.05 → −0.03R |
+| emaCross4h | +0.02 → **+0.10R** (193) | +0.04 → **+0.07R** (201) |
+
+**Verdict.**
+- The mood filter helps the slower 4h strategies and hurts the fast 1h ones.
+- The filtered EMA cross is the best result so far: positive in both tiers, with an interval that still includes zero. It joins as a learning candidate, `emaCross4hMood`, and `familySize` goes to 14.
+- It was chosen after seeing this window, so only fresh forward trades can prove it.
+- The agent reads the index every 6 hours. If the read fails, the filter stays out of the way.
+
+**Follow-up (same day).** Replaying the incident showed the 0.75R/1R lock saved only PEPE (+0.51R) and ADA (+0.26R). INJ, SOL and UNI peaked at 0.73, 0.69 and 0.62R on closes. A third step at +0.5R → +0.1R was tested on the training window: +0.013R per strategy against the two-step lock. A +0.6R → +0.15R step gave +0.004R. The 0.5R step was adopted. See `docs/LESSONS.md`.
+
+## Crypto: never join a crowded side: Hyperliquid funding (4 Dec 2026, two learning candidates)
+
+**Why.** This is the super-agent roadmap, phase 2: read where the crowd is positioned, not only prices. Hyperliquid publishes every coin's hourly funding with years of history. Positive funding means longs pay shorts, and negative means shorts pay longs.
+
+**Pre-registered** (`research/crowding.js`, committed before any result):
+- The signal is the coin's mean funding over the 24 hours before the decision.
+- A LONG is skipped above 0.00375%/h (3× the 0.00125%/h baseline). This was true in 3.6% of coin-hours.
+- A SHORT is skipped below 0. This was true in 21.8% of coin-hours.
+- Each strategy is run plain and filtered through the engine's own walk-forward, on the same 2 years, 30 coins, costs and mood.
+- Adoption rule: the filtered strategy must beat the plain one AND be positive in both tiers.
+
+**Out of sample, plain → filtered:**
+
+| Strategy | Core | Satellite |
+|---|---|---|
+| trend 1h | −0.091 → −0.082R | −0.055 → −0.042R |
+| breakout 1h | −0.117 → −0.117R | −0.099 → −0.079R |
+| reversion 1h | −0.240 → −0.269R | +0.192 (69) → −0.118R (297) |
+| trend4h | −0.020 → −0.003R | −0.041 → −0.011R |
+| emaCross4h | +0.025 → **+0.042R** (220) | +0.048 → **+0.068R** (226) |
+| trend4hCalm | +0.001 → **+0.034R** (228) | +0.037 → **+0.075R** (220) |
+| emaCross4hMood | +0.098 → +0.067R | +0.076 → +0.077R |
+
+**Verdict.**
+- The filter helps the trend-following strategies in almost every cell. It does not help mean reversion, and it does not stack with the mood filter (that filter already avoids the same extremes).
+- Two filtered strategies met the rule and join as learning candidates: `emaCross4hCrowd` and `trend4hCalmCrowd`. Every interval still includes zero.
+- The first run had a bug: `trend4hCalm` calls `trend`, and the research wrapper filtered both. It was fixed, and the corrected numbers above match the engine's own `X.train` exactly. The candidates were the same both times.
+- Open interest has no public history on Hyperliquid, so it cannot be tested this way. It stays out until it has a record.
+
+## Crypto: the economic calendar: quiet around FOMC statements (4 Dec 2026, adopted as one entry rule)
+
+**Why.** This is the super-agent roadmap, phase 3: the macro calendar. The Federal Reserve publishes its meeting dates a year ahead (federalreserve.gov, read 4 Dec 2026: 2021–2027). The CPI schedule on bls.gov refuses automated readers (HTTP 403), so CPI is not covered.
+
+**Pre-registered** (`research/events.js`, committed before any result):
+- No new position whose decision falls from 24 h before an FOMC statement to 6 h after it. The statement is at 14:00 New York time on the meeting's last day.
+- Each strategy is run plain and filtered, with the same bars, costs, mood and funding.
+- Adoption rule: better AND positive in both tiers.
+- A descriptive comparison of trades held through a statement.
+- Low power was expected: 16 statements in the window, about 3% of the hours.
+
+**Out of sample, plain → filtered:**
+
+| Strategy | Core | Satellite |
+|---|---|---|
+| emaCross4h | +0.025 → +0.029R | +0.048 → +0.052R |
+| trend4hCalm | +0.001 → +0.008R | +0.037 → +0.041R |
+| emaCross4hMood | +0.098 → +0.107R | +0.076 → +0.082R |
+| emaCross4hCrowd | +0.042 → +0.043R | +0.068 → +0.073R |
+| trend4hCalmCrowd | +0.034 → +0.043R | +0.075 → +0.080R |
+| trend / breakout / reversion / trend4h | 13 of 16 other cells better, 2 equal, 1 worse (trend4h core −0.001R) | |
+
+**Held through a statement (plain run):**
+- 191 trades, mean **−0.21R**, and 31% were stopped near −1R;
+- all others: 10,379 trades, mean −0.06R, and 37% were stopped near −1R.
+
+**Verdict.**
+- All five positive strategies passed the rule. The gain is small but consistent, and holding through the Fed is clearly costly.
+- The rule was adopted as **one shared entry rule** instead of five filtered copies. Five copies would have grown the gate's family to 28 tests, a large cost for a +0.005R effect. Training and live apply the identical rule (`events: true` in `backtest`), and the engine reproduces the filtered column above exactly.
+- Open positions are not closed before a statement. That would be a new exit rule, and it needs its own pre-registered test.
+
+## Crypto: macro: the dollar (4 Dec 2026, rejected; information only)
+
+**Why.** This is the super-agent roadmap, phase 4: macro. FRED (the S&P 500, the VIX and oil), Stooq and CoinGecko refuse automated readers from cloud addresses. Kraken's public daily bars work, 720 days each: EUR/USD for the dollar and PAXG/USD for gold.
+
+**Pre-registered** (`research/macro.js`, committed before any result):
+- Signal: EUR/USD's change over 20 complete days.
+- Rule: no LONG while EUR/USD fell more than 2% (the dollar strong, 6.7% of days). No SHORT while it rose more than 2% (the dollar weak, 10.2% of days).
+- Adoption, as one shared entry rule: at least 4 of the 5 positive strategies better in both tiers, and none worse by more than 0.01R.
+
+**Out of sample, plain → dollar-filtered** (the FOMC calendar, mood and funding as in the agent):
+
+| Strategy | Core | Satellite |
+|---|---|---|
+| emaCross4h | +0.029 → +0.005R | +0.052 → +0.099R |
+| trend4hCalm | +0.008 → +0.030R | +0.041 → +0.064R |
+| emaCross4hMood | +0.107 → +0.079R | +0.082 → +0.157R |
+| emaCross4hCrowd | +0.043 → +0.062R | +0.073 → +0.120R |
+| trend4hCalmCrowd | +0.043 → +0.070R | +0.080 → +0.099R |
+| trend4h | −0.021 → +0.002R | −0.041 → −0.005R |
+
+**Verdict: rejected by its own rule.**
+- 3 of 5 improved in both tiers, and the worst change was −0.028R.
+- The satellite tier gains a lot, but the core tier is mixed. Splitting the rule by tier now would be fitting to this one window.
+- The dollar and gold are shown in the daily report as information only.
+- If a later, fresh window repeats the satellite gain, a tier-specific rule can be pre-registered then.
+
+## News: GDELT tone (4 Dec 2026): pre-registered, to be run once 180 days are recorded
+
+**Why later.** GDELT's DOC API searches only the last 3 months, so a news rule cannot be tested on the 2-year window. From 2.31.0 the agent records each complete day's average tone of English crypto news (`state.news.days`).
+
+**Pre-registered now, before any of that history exists:**
+- **Signal:** the mean tone of the last complete day, ranked against the previous 90 recorded days.
+- **Rule:** no LONG on a day whose tone is in the bottom 10% (news clearly worse than usual). No SHORT on a day in the top 10%.
+- **Run:** once, when 180 days are recorded (about June 2027), on the forward trades and the training window of that time, plain against filtered.
+- **Adoption:** as for macro. One shared entry rule only if at least 4 of the strategies positive at that time improve in both tiers and none loses more than 0.01R. Otherwise information only.
+
+## Polymarket hold check (3 Dec 2026): pre-registered, to be read at 30 resolved early exits
+
+**Why.** A one-off look found 10 resolved early exits: −$593 as exited against −$400 held to resolution. Three trades made the difference, and the exits also cut 4 losers that got worse. That is too few to decide anything. From 2.32.0 the agent records every early exit and, once its market resolves, what holding would have paid (`status.holdCheck`).
+
+**Pre-registered now:**
+- **Measure:** per early exit, (held P&L − exit P&L) / margin; the mean, with a seeded bootstrap 95% interval.
+- **Read once:** when 30 early exits have resolved.
+- **If the interval is above zero** (`holding-better`): the steward proposes ONE looser exit variant (for example: no stop-loss, close only when the edge is gone). It is tested on the walk-forward of resolved markets and needs the usual gate. It is never switched on from this check alone.
+- **If it is below zero** (`exits-better`) **or straddles zero:** the exits stay as they are, and the check keeps running as information.

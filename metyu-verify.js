@@ -43,24 +43,28 @@ async function pages(info, body, { startTime = 0, maxPages = 20 } = {}) {
 function externalFlows(ledger, address) {
   const me = String(address).toLowerCase();
   let net = 0; let deposits = 0; let withdrawals = 0; const unknown = [];
+  // The newest time money came in and went out (the wallet law: only the owner withdraws).
+  let lastIn = 0; let lastOut = 0;
+  const seen = (row, incoming) => { const t = num(row.time); if (incoming) lastIn = Math.max(lastIn, t); else lastOut = Math.max(lastOut, t); };
   for (const row of ledger) {
     const d = row && row.delta;
     if (!d || typeof d.type !== 'string') continue;
     switch (d.type) {
-      case 'deposit': net += num(d.usdc); deposits += 1; break;
-      case 'withdraw': net -= num(d.usdc) + num(d.fee); withdrawals += 1; break;
+      case 'deposit': net += num(d.usdc); deposits += 1; seen(row, true); break;
+      case 'withdraw': net -= num(d.usdc) + num(d.fee); withdrawals += 1; seen(row, false); break;
       case 'accountClassTransfer': break;                            // perp <-> spot inside the account
       case 'internalTransfer': case 'subAccountTransfer': case 'send': {
         const incoming = String(d.destination || '').toLowerCase() === me;
         const amount = num(d.usdc !== undefined ? d.usdc : d.amount) + (incoming ? 0 : num(d.fee));
         net += incoming ? amount : -amount;
         incoming ? deposits += 1 : withdrawals += 1;
+        seen(row, incoming);
         break;
       }
       default: unknown.push(d.type);
     }
   }
-  return { net, deposits, withdrawals, unknown };
+  return { net, deposits, withdrawals, unknown, lastIn, lastOut };
 }
 
 /**
@@ -91,6 +95,9 @@ function verify({ address, state, spot, fills, fillsComplete = true, funding, fu
   return {
     status, mode: metyuOrders.length ? 'enforce' : 'observe', reasons,
     counts: { fills: (fills || []).length, fromMetyu, notFromMetyu: (fills || []).length - fromMetyu, deposits: flows.deposits, withdrawals: flows.withdrawals, funding: (funding || []).length },
+    // Times, not amounts: the watchdog alerts the owner after any withdrawal (wallet law, Article 1).
+    lastDepositAt: flows.lastIn ? new Date(flows.lastIn).toISOString() : null,
+    lastWithdrawalAt: flows.lastOut ? new Date(flows.lastOut).toISOString() : null,
     // Sealed only (amounts): the identity's terms.
     amounts: { accountValue, netDeposits: flows.net, realized, fees, funding: fundingUsd, unrealized, expected, difference }
   };
@@ -109,9 +116,9 @@ async function chainCheck(info, address, { metyuOrders = [] } = {}) {
   return verify({ address, state, spot, fills: Array.isArray(fills) ? fills : [], funding: funding.rows, fundingComplete: funding.complete, ledger: ledger.rows, ledgerComplete: ledger.complete, metyuOrders });
 }
 
-/** What may be published: the status and counts, never an amount or an address. */
+/** What may be published: the status, counts and times, never an amount or an address. */
 function publicSummary(result, checkedAt) {
-  return { status: result.status, mode: result.mode, fills: result.counts.fills, fromMetyu: result.counts.fromMetyu, transfers: result.counts.deposits + result.counts.withdrawals, reasons: result.reasons.map(r => r.replace(/[0-9a-fx]{40,}/gi, '')), checkedAt };
+  return { status: result.status, mode: result.mode, fills: result.counts.fills, fromMetyu: result.counts.fromMetyu, transfers: result.counts.deposits + result.counts.withdrawals, lastDepositAt: result.lastDepositAt || null, lastWithdrawalAt: result.lastWithdrawalAt || null, reasons: result.reasons.map(r => r.replace(/[0-9a-fx]{40,}/gi, '')), checkedAt };
 }
 
 module.exports = { FILLS_CAP, TOLERANCE_USD, externalFlows, verify, chainCheck, publicSummary, pages };

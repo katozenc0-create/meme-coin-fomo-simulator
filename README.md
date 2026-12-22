@@ -273,6 +273,8 @@ Each reading comes with plain-language notes you can check against the chart on 
 
 **Execution check (`--exec-probes 4`):** the fixed 0.05% slippage per side is a floor. Every tick the agent reads 4 coins' public Coinbase order books in turn, so each coin is read about every 2 hours. It measures what a $5,000 paper trade would really pay: half the spread, plus the depth the order would walk through. Once a coin has 6 samples, the median of its last 48 becomes its slippage whenever that is higher than the floor. This applies to opening, marking and closing positions, and to the walk-forward training, so a thin coin's evidence is judged at its real cost. Costs can only rise, so the gate only gets stricter. On 25 Nov 2026, the core coins cost at most ~0.08% at that size, but several newer coins cost 0.10–0.30% (PEPE, ZRO, RENDER, ALGO, FET). The board and the daily report show the result.
 
+**Forward vs backtest (information only):** every status compares each strategy's live (virtual) trades, both books, with what its walk-forward test expects out of sample (`gate.meanR`). The rule was fixed on 14 Dec 2026: with 10+ trades over 2+ weeks, the weekly block-bootstrap 95% interval of the live mean is `consistent` when it holds the expectation, `below` when it lies wholly under it (the test promised more than the market gives), and `above` when it lies wholly over it. Fewer trades read `collecting`. The daily report lists it. It opens no gate and sizes no trade: it shows early which tested edges hold up in the live market.
+
 **History test (`metyu-history.js`, `--stress-days 7`):** once a week, and whenever the training chooses new parameters, the agent replays today's strategies through 13 big past episodes on real Coinbase hourly bars of BTC, ETH, LTC, BCH and LINK, with all costs. The episodes run from the 2018 bubble burst, the COVID crash, LUNA and FTX to the 2023 summer range and the 2024 ETF rally, grouped as crashes, bear markets, bull runs and flat ranges. All of them lie before the 2-year training window, so they are honest out-of-sample tests of how each strategy behaves in each kind of market. The board and the daily report show where each strategy earns and where it loses. It is information only: it opens no gate and sizes no trade.
 
 **What two years of data said (20 November 2026):** no gate is open. Over ~250 days, the 4-hour trend pullback looked proven: 157 trades, +0.24R, interval [+0.09, +0.41]. But those 157 trades came from only 12 weeks of one downtrend, and the weekly interval already crossed zero. Over 2 years (459 trades, 40 weeks) its mean is −0.02R. The earlier edge was the regime, not the strategy. This is why the gate counts weeks.
@@ -353,6 +355,11 @@ The real-time runner is meant for your own machine. GitHub Actions is used for s
 Only ciphertext is published. The board's **My exchange account** panel decrypts it on your device once you enter the passphrase.
 
 The exchange panel also shows the **real-money lock**: the six conditions that must all hold before real orders could even be considered, and the caps for the first orders. There is no order code in Metyu.
+
+**The wallet law** ([docs/WALLET-LAW.md](docs/WALLET-LAW.md)):
+- Only the owner deposits and withdraws. Metyu has no key and no code that can move money, and the preflight's `wallet-law` check enforces this in CI.
+- Metyu guards the wallets and links the owner's accounts read-only.
+- A transfer between the owner's accounts is a ticket (`node scripts/transfer-ticket.js`). It is made on the owner's command and approved with `onaylıyorum <id>`. The owner signs it in their own app, and Metyu never sends it.
 
 Setup, threat model and all protections: see [SECURITY.md](SECURITY.md).
 

@@ -48,7 +48,7 @@ async function start() {
       const context = await browser.newContext({ viewport, acceptDownloads: true });
       const page = await context.newPage();
       if (view) await page.addInitScript(choice => { try { if (!localStorage.getItem('metyuBoard.view')) localStorage.setItem('metyuBoard.view', choice); } catch (error) { /* ignore */ } }, view);
-      if (layout) await page.addInitScript(choice => { try { if (!localStorage.getItem('metyuBoard.layout')) localStorage.setItem('metyuBoard.layout', choice); } catch (error) { /* ignore */ } }, layout);
+      if (layout) await page.addInitScript(choice => { try { if (!localStorage.getItem('metyuBoard.layout.v2')) localStorage.setItem('metyuBoard.layout.v2', choice); } catch (error) { /* ignore */ } }, layout);
       page.errors = [];
       page.on('pageerror', error => page.errors.push(error.message));
       page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) page.errors.push(message.text()); });

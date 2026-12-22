@@ -23,7 +23,7 @@ const Lab = require('./metyu-lab.js');
 const HOUR = X.HOUR;
 const DEFAULTS = Object.freeze({
   bankroll: 10000, symbols: X.SYMBOLS, trainBars: 3000, retrainHours: 24, trainRetryMs: HOUR, stressDays: 0, stressRetryMs: 6 * HOUR, execProbes: 0, venue: 'coinbase',
-  learn: false, pause: false, resetHalt: '', liveBars: 900, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
+  learn: false, pause: false, resetHalt: '', fundingFile: null, fundingSnapshot: null, fundingSnapshotMs: 6 * 3600000, fundingCalls: 0, macro: false, news: false, newsGapMs: 6000, newsBusyRetryMs: 10 * 60000, liveBars: 2700, barFile: null, historyLimit: 2000, logLimit: 400, chartBars: 120, maxSignalDriftAtr: 1
 });
 const MINUTE = 60000;
 const QUARTER = 15 * MINUTE;
@@ -34,8 +34,48 @@ function freshState(options = {}) {
     version: 1, kind: 'exchange', createdAt: null, lastTick: null,
     account: { bankroll, cash: bankroll, peak: bankroll, halted: false, realized: 0, trades: 0, wins: 0, day: null, dayStartEquity: bankroll },
     positions: {}, history: [], log: [], model: null, trainings: [], lastTrainAttempt: 0, stress: null, lastStressAttempt: 0, execution: {}, executionCursor: 0,
-    lastSignalBar: {}, lastLossAt: {}, marks: {}, nextId: 1,
+    lastSignalBar: {}, lastLossAt: {}, marks: {}, nextId: 1, funnel: {},
     shadow: freshShadow()
+  };
+}
+
+// ---------- entry funnel: why signals did or did not become trades ----------
+// Counts per UTC day, kept 30 days: signals seen, those stopped by the FOMC rule, by a closed
+// evidence gate, or by the risk rules (`admit`), and positions opened per book. Information only.
+const FUNNEL_DAYS = 30;
+function reasonKey(text) {
+  return String(text).replace(/\([^)]*\)/g, '').replace(/\$?[\d.,]+%?/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'other';
+}
+function funnelCount(state, at, field, reason) {
+  const day = new Date(at).toISOString().slice(0, 10);
+  const funnel = state.funnel || (state.funnel = {});
+  const row = funnel[day] || (funnel[day] = { signals: 0, fomc: 0, gateClosed: 0, risk: 0, gated: 0, learning: 0, reasons: {} });
+  row[field] = (row[field] || 0) + 1;
+  if (reason) row.reasons[reasonKey(reason)] = (row.reasons[reasonKey(reason)] || 0) + 1;
+  for (const old of Object.keys(funnel).sort().slice(0, -FUNNEL_DAYS)) delete funnel[old];
+}
+/** The funnel summed over its days, the last normal-book trade, and the strategy nearest its gate. */
+function funnelSummary(state, { now = Date.now() } = {}) {
+  const days = Object.entries(state.funnel || {}).sort(([a], [b]) => a.localeCompare(b));
+  const totals = { signals: 0, fomc: 0, gateClosed: 0, risk: 0, gated: 0, learning: 0, reasons: {} };
+  for (const [, row] of days) {
+    for (const key of ['signals', 'fomc', 'gateClosed', 'risk', 'gated', 'learning']) totals[key] += row[key] || 0;
+    for (const [reason, n] of Object.entries(row.reasons || {})) totals.reasons[reason] = (totals.reasons[reason] || 0) + n;
+  }
+  const lastGated = (state.history || []).filter(trade => !trade.learning).map(trade => trade.openedAt).sort().pop() || null;
+  const candidates = [];
+  for (const [tier, model] of [['core', state.model], ['satellite', state.model && state.model.satellite]]) {
+    for (const [name, s] of Object.entries((model && model.strategies) || {})) {
+      const gate = s && s.gate;
+      if (!gate || !Array.isArray(gate.ci)) continue;
+      candidates.push({ tier, strategy: name, open: !!gate.open, trades: gate.trades, weeks: gate.weeks, meanR: gate.meanR, ciLow: gate.ci[0] });
+    }
+  }
+  candidates.sort((a, b) => (b.open - a.open) || (b.ciLow - a.ciLow));
+  return {
+    since: days.length ? days[0][0] : null, days: days.length, totals,
+    lastGatedAt: lastGated, daysSinceGated: lastGated ? Math.floor((now - Date.parse(lastGated)) / X.DAY) : null,
+    openGates: candidates.filter(c => c.open).length, strategies: candidates.length, nearest: candidates.slice(0, 3)
   };
 }
 
@@ -163,6 +203,9 @@ function makeGetJson({ fetchImpl = fetch, timeoutMs = 15000, retries = 1, retryD
         }
         return await response.json();
       } catch (error) {
+        // Node says only "fetch failed": add the cause's code (UND_ERR_CONNECT_TIMEOUT, ENOTFOUND ...).
+        const code = error && error.cause && (error.cause.code || error.cause.name);
+        if (code && error.message === 'fetch failed') error.message = `fetch failed (${code})`;
         lastError = error;
         if (attempt < retries) await new Promise(resolve => setTimeout(resolve, error.waitMs || retryDelayMs));
       }
@@ -222,6 +265,11 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
   };
   const equity = () => state.account.cash + Object.values(state.positions).reduce((sum, held) => sum + Math.max(0, markOf(held)), 0);
 
+  function peakROf(held) {
+    const unit = Math.abs(held.entry - held.initialStop);
+    if (!(unit > 0) || !Number.isFinite(held.best)) return null;
+    return Math.round(1000 * Math.max(0, (held.side === 'LONG' ? held.best - held.entry : held.entry - held.best) / unit)) / 1000;
+  }
   function close(id, price, reason, at = now()) {
     const held = state.positions[id];
     if (!held) return null;
@@ -238,6 +286,8 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       id, symbol: held.symbol, tier: held.tier || 'core', strategy: held.strategy, side: held.side, book: held.book, learning: held.book === 'learning',
       leverage: held.leverage, entry: held.entry, exit: result.exitFill, qty: held.qty, notional: held.notional, margin: held.margin,
       risk: held.risk, pnl: result.pnl, r: result.r, fees: result.fees, funding: result.funding, reason,
+      // The best close while open, in R: how much profit was there before the exit (giveback = peakR - r).
+      peakR: peakROf(held),
       openedAt: new Date(held.openedAt).toISOString(), closedAt: new Date(at).toISOString()
     };
     state.history.unshift(trade);
@@ -246,12 +296,182 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     return trade;
   }
 
+  // ---------- market mood: the crypto Fear & Greed index (read-only, public; refreshed every 6 h) ----------
+  const MOOD_URL = 'https://api.alternative.me/fng/?limit=0';
+  const moodSeries = () => (state.mood && Array.isArray(state.mood.days) ? state.mood.days.map(([t, value]) => ({ t, value })) : null);
+  async function refreshMood(force = false) {
+    if (!force && state.mood && now() - state.mood.fetchedAt < 6 * HOUR) return;
+    if (state.mood && now() - (state.mood.triedAt || 0) < 15 * 60000 && !force) return;
+    state.mood = { ...(state.mood || {}), triedAt: now() };
+    try {
+      const series = X.parseFearGreed(await getJson(MOOD_URL));
+      if (!series.length) throw new Error('empty');
+      state.mood = { fetchedAt: now(), triedAt: now(), days: series.map(row => [row.t, row.value]) };
+    } catch (error) {
+      say('ERROR', `Fear & Greed index: ${error.message} (the mood filter stays out of the way)`);
+    }
+  }
+
+  // ---------- macro, information only: the dollar and gold (Kraken daily, read-only; every 6 h) ----------
+  async function refreshMacro() {
+    if (!opts.macro) return;
+    if (state.macro && now() - (state.macro.triedAt || 0) < (state.macro.fetchedAt ? 6 * HOUR : 15 * 60000)) return;
+    state.macro = { ...(state.macro || {}), triedAt: now() };
+    try {
+      const read = async pair => X.parseKrakenDaily(await getJson(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=1440`));
+      const eurusd = await read('EURUSD');
+      const gold = await read('PAXGUSD');
+      const pct = value => (value === null ? null : Math.round(value * 10000) / 100);
+      const lastDay = rows => { const done = rows.filter(([t]) => t + X.DAY <= now()); return done.length ? done[done.length - 1] : null; };
+      const euro = X.changeOverDays(eurusd, now());
+      state.macro = {
+        triedAt: now(), fetchedAt: now(),
+        dollar20d: euro === null ? null : pct(1 / (1 + euro) - 1),        // EUR/USD down = the dollar up
+        gold20d: pct(X.changeOverDays(gold, now())),
+        eurusd: lastDay(eurusd) ? lastDay(eurusd)[1] : null,
+        gold: lastDay(gold) ? lastDay(gold)[1] : null,
+        day: lastDay(eurusd) ? new Date(lastDay(eurusd)[0]).toISOString().slice(0, 10) : null
+      };
+    } catch (error) {
+      say('ERROR', `macro (Kraken EUR/USD, PAXG): ${error.message} (information only, nothing depends on it)`);
+    }
+  }
+
+  // ---------- news, information only: GDELT tone and headlines about crypto (read-only; hourly) ----------
+  // GDELT asks for at most one request every 5 s: the two reads are spaced by newsGapMs.
+  const NEWS_QUERY = encodeURIComponent('(bitcoin OR crypto OR cryptocurrency) sourcelang:english');
+  // Busy, not down: a 429, or a connection GDELT did not accept within 10 s (the same load: from a
+  // shared address, the 429s themselves take 10-12 s to arrive).
+  // A bare "fetch failed" is a state written before the cause was logged (10 Dec 2026: the same timeouts).
+  const NEWS_BUSY = X.NEWS_BUSY;
+  async function refreshNews() {
+    if (!opts.news) return;
+    // GDELT allows one request every 5 s PER ADDRESS, and a cloud runner shares its address with
+    // other GDELT users: a 429 means "busy right now", not "down" (11 Dec 2026: from a shared
+    // address, 1 try in 6 spaced by 7 s got through). So a 429 is tried again in 10 minutes, as
+    // often as needed: the exponential back-off (at most 12 h) had left the day history without a
+    // single answer for 8 days, and the timeline covers only 3 days, so those days are lost. Any
+    // other failure (GDELT down, a changed API) still backs off: 1 h, 2 h, 4 h ... at most 12 h.
+    const busy = !!(state.news && state.news.failures && NEWS_BUSY.test(state.news.lastError || ''));
+    const wait = busy ? opts.newsBusyRetryMs : HOUR * Math.min(12, 2 ** Math.max(0, ((state.news && state.news.failures) || 0) - 1));
+    if (state.news && now() - (state.news.triedAt || 0) < (state.news.failures ? wait : HOUR)) return;
+    state.news = { ...(state.news || {}), triedAt: now() };
+    try {
+      const tone = X.parseGdeltTone(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${NEWS_QUERY}&mode=timelinetone&timespan=3d&format=json`));
+      if (opts.newsGapMs > 0) await new Promise(resolve => setTimeout(resolve, opts.newsGapMs));
+      // The headlines are a second request: if only it is refused, the tone still counts and the
+      // last headlines are kept.
+      let articles = null;
+      try { articles = X.parseGdeltArticles(await getJson(`https://api.gdeltproject.org/api/v2/doc/doc?query=${NEWS_QUERY}&mode=artlist&maxrecords=5&sort=datedesc&format=json`)); } catch (error) { /* keep the last ones */ }
+      const recent = tone.filter(([t]) => t > now() - X.DAY);
+      // The day history grows over time (GDELT keeps only 3 months): complete days only, the last 400.
+      const days = new Map((state.news.days || []).map(([d, v]) => [d, v]));
+      for (const [d, v] of X.dailyTone(tone)) if (d + X.DAY <= now()) days.set(d, v);
+      state.news = {
+        triedAt: now(), fetchedAt: now(), failures: 0,
+        tone24h: recent.length ? Math.round(recent.reduce((sum, [, v]) => sum + v, 0) / recent.length * 100) / 100 : null,
+        headlines: articles ? articles.slice(0, 5) : (state.news.headlines || []),
+        days: [...days.entries()].sort((a, b) => a[0] - b[0]).slice(-400)
+      };
+    } catch (error) {
+      // Information only: not an alarm. The status and the daily report say it is unavailable.
+      state.news.failures = (state.news.failures || 0) + 1;
+      state.news.lastError = String(error.message || error).slice(0, 120);
+      const retry = NEWS_BUSY.test(state.news.lastError) ? `${Math.round(opts.newsBusyRetryMs / 60000)} min (busy, not down)` : `${Math.min(12, 2 ** (state.news.failures - 1))} h`;
+      say('INFO', `news (GDELT) unavailable: ${state.news.lastError} (information only; next try in ${retry})`);
+    }
+  }
+
+  // ---------- the crowd: Hyperliquid's hourly funding history (read-only) ----------
+  // Kept in a local file next to the state (several MB, never published) and filled a few requests per
+  // tick: the whole training window first, then one request per coin per hour. Until a coin is filled,
+  // the crowding filter stays out of the way for it.
+  const fundingCoins = () => opts.symbols.map(symbol => [symbol, X.VENUES.hyperliquid.coins[symbol]]).filter(([, coin]) => coin);
+  let fundingStore = null;
+  function fundingData() {
+    if (fundingStore) return fundingStore;
+    fundingStore = { coins: {} };
+    if (opts.fundingFile) {
+      try { const saved = JSON.parse(fs.readFileSync(opts.fundingFile, 'utf8')); if (saved && saved.coins && typeof saved.coins === 'object') fundingStore = saved; } catch (error) { /* first run: nothing yet */ }
+    }
+    // A fresh machine (every Railway deploy starts with an empty disk): start from the published
+    // snapshot, so only the hours since it are fetched again instead of two years.
+    if (!Object.keys(fundingStore.coins).length && opts.fundingSnapshot) {
+      try {
+        const restored = X.decodeFundingSnapshot(JSON.parse(fs.readFileSync(opts.fundingSnapshot, 'utf8')));
+        if (restored) { fundingStore = restored; say('INFO', `funding history restored from the snapshot: ${Object.keys(restored.coins).length} coins`); }
+      } catch (error) { /* no snapshot yet */ }
+    }
+    return fundingStore;
+  }
+  // The snapshot is published with the state (scripts/publish-state.sh), at most every 6 hours, once
+  // every coin is filled: it changes rarely, so the minute-by-minute publish does not resend it.
+  function saveFundingSnapshot(store) {
+    if (!opts.fundingSnapshot || !crowdReady()) return;
+    let age = Infinity;
+    try { age = now() - fs.statSync(opts.fundingSnapshot).mtimeMs; } catch (error) { /* none yet */ }
+    if (age < opts.fundingSnapshotMs) return;
+    try {
+      const temp = `${opts.fundingSnapshot}.${process.pid}.tmp`;
+      fs.writeFileSync(temp, JSON.stringify(X.encodeFundingSnapshot(store, now())));
+      fs.renameSync(temp, opts.fundingSnapshot);
+      fs.utimesSync(opts.fundingSnapshot, new Date(now()), new Date(now()));
+    } catch (error) { say('ERROR', `funding snapshot: ${error.message}`); }
+  }
+  const fundingRowsOf = symbol => {
+    const coin = X.VENUES.hyperliquid.coins[symbol];
+    const entry = coin && fundingData().coins[coin];
+    return entry && entry.rows && entry.rows.length ? entry.rows : null;
+  };
+  const crowdReady = () => !!(state.crowd && state.crowd.coins > 0 && state.crowd.ready === state.crowd.coins);
+  async function refreshFunding() {
+    if (!(opts.fundingCalls > 0)) return;
+    const store = fundingData();
+    const from = now() - (opts.trainBars + 48) * HOUR;
+    let calls = 0;
+    let changed = false;
+    const queue = fundingCoins().map(([, coin]) => coin)
+      .map(coin => [coin, store.coins[coin] || (store.coins[coin] = { cursor: from, rows: [] })])
+      .filter(([, entry]) => entry.cursor < now() - HOUR)
+      .sort((a, b) => a[1].cursor - b[1].cursor);
+    for (const [coin, entry] of queue) {
+      if (calls >= opts.fundingCalls) break;
+      calls += 1;
+      try {
+        const rows = X.parseFundingHistory(await getJson(X.VENUES.hyperliquid.info, { type: 'fundingHistory', coin, startTime: Math.max(entry.cursor, from), endTime: now() }));
+        const last = entry.rows.length ? entry.rows[entry.rows.length - 1][0] : -Infinity;
+        const fresh = rows.filter(([t]) => t > last);
+        entry.rows.push(...fresh);
+        // Paging forward: an answer shorter than a full page reached the present.
+        entry.cursor = rows.length >= 500 ? rows[rows.length - 1][0] + 1 : now();
+        const keepFrom = entry.rows.findIndex(([t]) => t >= from);
+        if (keepFrom > 0) entry.rows.splice(0, keepFrom);
+        changed = true;
+      } catch (error) {
+        say('ERROR', `funding history for ${coin}: ${error.message} (the crowding filter stays out of the way for it)`);
+        break;
+      }
+    }
+    const entries = fundingCoins().map(([, coin]) => store.coins[coin]).filter(Boolean);
+    state.crowd = { coins: fundingCoins().length, ready: entries.filter(entry => entry.cursor >= now() - 2 * HOUR).length, at: new Date(now()).toISOString() };
+    if (changed && opts.fundingFile) {
+      try {
+        const temp = `${opts.fundingFile}.${process.pid}.tmp`;
+        fs.writeFileSync(temp, JSON.stringify(store));
+        fs.renameSync(temp, opts.fundingFile);
+      } catch (error) { say('ERROR', `funding history file: ${error.message}`); }
+    }
+    saveFundingSnapshot(store);
+  }
+
   async function retrainIfDue() {
     const model = state.model;
     // Also due when the strategies or coins changed since the last training (a new release).
     // A model from an older evidence gate (no weekly blocks: gate.weeks missing) is outdated too.
     const stale = !!model && (Object.keys(strategies).some(name => !model.strategies[name]) || (Array.isArray(model.symbols) && opts.symbols.some(symbol => !model.symbols.includes(symbol)))
-      || Object.values(model.strategies).some(s => s.gate && s.gate.weeks === undefined));
+      || Object.values(model.strategies).some(s => s.gate && s.gate.weeks === undefined)
+      // The funding history has just been filled: the crowd-filtered strategies are retrained on it.
+      || (opts.fundingCalls > 0 && model.crowdReady !== true && crowdReady()));
     const due = !model || stale || now() - model.trainedAt >= opts.retrainHours * HOUR;
     // The retry wait is for FAILED attempts: a model outdated by a new release (new coins or
     // strategies) is retrained at once unless an attempt already failed since the last training.
@@ -274,8 +494,15 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       const market = bySymbol['BTC-USD'] || null;
       // Each coin is judged at its own measured costs (when known): thin books cost more.
       const costsBySymbol = Object.fromEntries(Object.keys(bySymbol).map(symbol => [symbol, costsOf(symbol)]));
-      const trained = X.train(core, { costs, now: now(), market, costsBySymbol });
-      trained.satellite = Object.keys(satellite).length >= 2 ? X.train(satellite, { costs, now: now(), market, costsBySymbol }) : null;
+      await refreshMood(true);
+      const mood = moodSeries();
+      const fundingBySymbol = Object.fromEntries(Object.keys(bySymbol).map(symbol => [symbol, fundingRowsOf(symbol)]).filter(([, rows]) => rows));
+      const trained = X.train(core, { costs, now: now(), market, costsBySymbol, mood, fundingBySymbol });
+      trained.satellite = Object.keys(satellite).length >= 2 ? X.train(satellite, { costs, now: now(), market, costsBySymbol, mood, fundingBySymbol }) : null;
+      trained.crowdReady = crowdReady();
+      trained.dataCheck = X.dataCheck(bySymbol);              // information only: gaps and jumps in the training bars
+      // Information only: lookahead and warm-up bias (live reads opts.liveBars bars, training years).
+      try { trained.biasCheck = X.biasChecks(bySymbol, { liveBars: opts.liveBars }); } catch (error) { say('ERROR', `bias check: ${error.message} (information only)`); }
       trained.symbols = Object.keys(bySymbol);
       state.model = trained;
       const summaryOf = model => Object.entries(model.strategies).map(([name, s]) => `${name} ${s.gate.open ? 'OPEN' : 'closed'} (${s.gate.trades} trades, mean ${s.gate.meanR >= 0 ? '+' : ''}${s.gate.meanR.toFixed(2)}R [${s.gate.ci[0].toFixed(2)}, ${s.gate.ci[1].toFixed(2)}])`).join(' · ');
@@ -338,9 +565,12 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     const eq = equity();
     const riskScale = book === 'gated' ? leverage.scale : 1;
     const verdict = X.admit({ account: state.account, positions: state.positions, symbol, side: signal.side, book, now: now(), lastLossAt: state.lastLossAt, rules, equity: eq, riskScale });
-    if (!verdict.ok) { say('SKIP', `${symbol} ${signal.side} (${strategy}): ${verdict.reasons.join('; ')}`); return null; }
+    if (!verdict.ok) {
+      funnelCount(state, now(), 'risk', verdict.reasons[0]);
+      say('SKIP', `${symbol} ${signal.side} (${strategy}): ${verdict.reasons.join('; ')}`); return null;
+    }
     // The signal was priced off the bar's close; the fill is the live price. Too far away: stale.
-    if (Math.abs(price - bar.c) > opts.maxSignalDriftAtr * atrValue) { say('SKIP', `${symbol} ${signal.side} (${strategy}): price moved more than 1 ATR since the signal bar`); return null; }
+    if (Math.abs(price - bar.c) > opts.maxSignalDriftAtr * atrValue) { funnelCount(state, now(), 'risk', 'price moved more than 1 ATR since the signal bar'); say('SKIP', `${symbol} ${signal.side} (${strategy}): price moved more than 1 ATR since the signal bar`); return null; }
     const shift = price - bar.c;
     const sized = X.sizePosition({ side: signal.side, price, stop: signal.stop + shift, target: signal.target + shift, riskAmount: verdict.riskAmount, maxMargin: verdict.maxMargin, maxLeverage: verdict.maxLeverage, costs: costsOf(symbol) });
     if (!sized) { say('SKIP', `${symbol} ${signal.side} (${strategy}): cannot size within the margin and liquidation limits`); return null; }
@@ -432,11 +662,49 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     return done;
   }
 
+  // ---------- the live window's hourly bars, kept between ticks (a local file, never published) ----------
+  // The 4-hour EMA200 needs about 675 four-hour bars (2,700 hours) to forget the average it starts
+  // from: with 900 hours it was still 78% that average, and the bias check found live signals that
+  // differed from the backtest's (ALGO-USD, 10 Dec 2026). 2,700 bars are 9 Coinbase pages, so the
+  // older bars are kept in a file and a tick fetches only the newest page (fewer requests than
+  // before). A new machine, a stale file or a fallback source fetches the whole window again.
+  let barStore = null;
+  function keptBars() {
+    if (barStore) return barStore;
+    barStore = {};
+    if (opts.barFile) {
+      try { const saved = JSON.parse(fs.readFileSync(opts.barFile, 'utf8')); if (saved && saved.coins && typeof saved.coins === 'object') barStore = saved.coins; } catch (error) { /* first run: nothing yet */ }
+    }
+    return barStore;
+  }
+  async function liveCandles(symbol, t) {
+    const kept = keptBars()[symbol];
+    const usable = Array.isArray(kept) && kept.length >= opts.liveBars - 300 && t - kept[kept.length - 1][0] <= 200 * HOUR;
+    const { source, candles } = await X.fetchCandles(getJson, symbol, { granularity: 3600, bars: usable ? 300 : opts.liveBars, now: t });
+    if (source !== 'coinbase') { delete barStore[symbol]; return { source, candles }; }
+    let merged = candles;
+    if (usable) {
+      const first = candles[0].t;
+      merged = kept.filter(row => row[0] < first).map(([bt, o, h, l, c, v]) => ({ t: bt, o, h, l, c, v })).concat(candles).slice(-opts.liveBars);
+    }
+    barStore[symbol] = merged.map(bar => [bar.t, bar.o, bar.h, bar.l, bar.c, bar.v]);
+    return { source, candles: merged };
+  }
+  function saveBars() {
+    if (!opts.barFile || !barStore) return;
+    try {
+      const temp = `${opts.barFile}.${process.pid}.tmp`;
+      fs.writeFileSync(temp, JSON.stringify({ coins: barStore }));
+      fs.renameSync(temp, opts.barFile);
+    } catch (error) { say('ERROR', `bar cache: ${error.message} (the next tick fetches the whole window)`); }
+  }
+
   let lastSeries = {};
   async function tick() {
     const t = now();
     if (!state.createdAt) state.createdAt = new Date(t).toISOString();
     await sampleBooks();
+    await refreshFunding();
     const trained = await retrainIfDue();
     await stressIfDue(trained);
 
@@ -445,14 +713,15 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     const coinbaseClose = {};
     for (const symbol of opts.symbols) {
       try {
-        // 900 hourly bars: enough history for the 4-hour strategy's indicators (225 four-hour bars).
-        const { source, candles } = await X.fetchCandles(getJson, symbol, { granularity: 3600, bars: opts.liveBars, now: t });
+        // 2,700 hourly bars (675 four-hour bars): the 4-hour EMA200 has converged, as in the backtest.
+        const { source, candles } = await liveCandles(symbol, t);
         const last = candles[candles.length - 1];
         state.marks[symbol] = { price: last.c, at: new Date(t).toISOString(), source };
         coinbaseClose[symbol] = last.c;
         series[symbol] = X.closedCandles(candles, HOUR, t);
       } catch (error) { say('ERROR', `prices for ${symbol}: ${error.message}`); }
     }
+    saveBars();
     // On the target venue, entries and marks use ITS prices (Hyperliquid mids): the paper record is then
     // a rehearsal of real trading there. Signals and exits still read the Coinbase bars; the basis
     // between the two (usually a few hundredths of a percent) is recorded per coin.
@@ -493,7 +762,11 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     }
     let signals = 0;
     // The market's direction (Bitcoin's 4-hour trend) for strategies that trade only with it.
-    const context = X.marketContext(X.marketTrendSeries(series['BTC-USD'], t));
+    await refreshMood();
+    await refreshMacro();
+    await refreshNews();
+    const marketSeries = X.marketTrendSeries(series['BTC-USD'], t);
+    const mood = moodSeries();
     // Strategies grouped by timeframe: each group acts once per closed bar of its own timeframe.
     const groups = {};
     for (const name of Object.keys(strategies)) (groups[X.timeframeOf(name, strategies)] = groups[X.timeframeOf(name, strategies)] || []).push(name);
@@ -508,6 +781,7 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
       state.lastSignalBar[key] = bar.t;
       const ind = X.computeIndicators(candles);
       const reading = X.readChart(candles, ind);
+      const context = X.marketContext(marketSeries, mood, fundingRowsOf(symbol));
       const tier = X.tierOf(symbol);
       const tierModel = tier === 'core' ? state.model : state.model && state.model.satellite;
       for (const name of names) {
@@ -515,19 +789,28 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
         const params = trained ? trained.params : strategies[name].grid[0];
         const signal = strategies[name].signal(candles, ind, candles.length - 1, params, context);
         if (!signal) continue;
+        // The economic calendar: no new position around an FOMC statement (the same rule as in training).
+        const event = X.eventNear(bar.t + Number(tf) * HOUR);
+        if (event !== null) {
+          funnelCount(state, t, 'fomc');
+          say('WATCH', `${symbol} ${signal.side} (${name}): FOMC statement ${new Date(event).toISOString().slice(0, 16).replace('T', ' ')} UTC, no new positions from 24 h before to 6 h after`);
+          continue;
+        }
         signals += 1;
+        funnelCount(state, t, 'signals');
         const review = X.liveReview(state.history, name, rules, tier);
         const gateOpen = !!(trained && trained.gate.open) && !review.demoted;
         const book = gateOpen ? 'gated' : opts.learn && learnable(trained) ? 'learning' : null;
         if (review.demoted && trained && trained.gate.open) say('DEMOTE', `${name}: last ${review.trades} live trades average ${review.meanR >= 0 ? '+' : ''}${review.meanR.toFixed(2)}R (below ${rules.liveDemoteR}R) · ${book ? 'learning book only' : 'not traded'} until they recover`);
         if (!book) {
+          funnelCount(state, t, 'gateClosed');
           say('WATCH', `${symbol} ${signal.side} (${name}${tier === 'core' ? '' : `, ${tier}`}): ${signal.reason} · ${!opts.learn ? 'evidence gate closed' : 'out-of-sample evidence says this strategy loses after costs'}, not traded`);
           continue;
         }
         const drawdown = state.account.peak > 0 ? Math.max(0, 1 - equity() / state.account.peak) : 0;
         const leverage = book === 'gated' ? X.leverageTier({ gate: trained.gate, live: review, drawdown }) : undefined;
         const opened = admitAndOpen({ leverage, symbol, tier, strategy: name, label: `${strategies[name].label}${tier === 'core' ? '' : ` [${tier}]`}`, signal, bar, atrValue: ind.atr[candles.length - 1], price: priceOf(symbol), book, reading });
-        if (opened) break;                                              // one position per coin
+        if (opened) { funnelCount(state, t, book); break; }             // one position per coin
       }
      }
     }
@@ -630,15 +913,41 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     available: true, virtualMoney: true, kind: 'exchange', generatedAt: new Date(now).toISOString(), createdAt: state.createdAt, lastTick: state.lastTick,
     account: { ...state.account, equity }, paused: !!state.paused, trainingDays: X.TRAINING_DAYS, costs, rules: X.RULES,
     model: state.model ? {
-      trainedAt: state.model.trainedAt, bars: state.model.bars, symbols: state.model.symbols,
+      trainedAt: state.model.trainedAt, bars: state.model.bars, symbols: state.model.symbols, dataCheck: state.model.dataCheck || null, biasCheck: state.model.biasCheck || null,
       strategies: strategiesStatus(state.model, state.history, 'core', drawdownNow),
       satellite: state.model.satellite ? { symbols: state.model.satellite.symbols, strategies: strategiesStatus(state.model.satellite, state.history, 'satellite', drawdownNow) } : null
     } : null,
+    // Forward vs backtest (information only): each strategy's live trades against its walk-forward expectation.
+    forwardCheck: state.model ? X.forwardVsBacktest(state.history, { core: state.model.strategies, satellite: state.model.satellite ? state.model.satellite.strategies : {} }, { now }) : null,
     health: healthOf(state, now),
     market: market ? { ...market, since: market.since ? new Date(market.since).toISOString() : null } : null,
+    // Macro, information only: the dollar's and gold's change over 20 complete days (percent).
+    macro: state.macro && state.macro.fetchedAt ? { dollar20d: state.macro.dollar20d, gold20d: state.macro.gold20d, eurusd: state.macro.eurusd, gold: state.macro.gold, day: state.macro.day, fetchedAt: new Date(state.macro.fetchedAt).toISOString() } : null,
+    // News, information only: GDELT's average tone about crypto over 24 h, the latest headlines, and how many days are recorded.
+    news: state.news && (state.news.fetchedAt || state.news.failures) ? {
+      tone24h: state.news.fetchedAt ? state.news.tone24h : null, headlines: (state.news.headlines || []).slice(0, 3), days: (state.news.days || []).length,
+      fetchedAt: state.news.fetchedAt ? new Date(state.news.fetchedAt).toISOString() : null,
+      unavailable: !!state.news.failures, failures: state.news.failures || 0, lastError: state.news.failures ? state.news.lastError || null : null
+    } : null,
+    // The economic calendar: the next FOMC statement, whether entries are paused now, and how far the calendar goes.
+    events: (() => {
+      const next = X.nextEvent(now);
+      const last = X.FOMC_STATEMENTS[X.FOMC_STATEMENTS.length - 1];
+      return { next: next ? new Date(next).toISOString() : null, quietNow: X.eventNear(now) !== null, knownUntil: new Date(last).toISOString().slice(0, 10) };
+    })(),
+    // The crowding filter's data: how many coins have their funding history filled.
+    crowd: state.crowd || null,
+    // The crypto Fear & Greed index: the last complete day (what the strategies use) and its date.
+    mood: (() => {
+      const days = state.mood && Array.isArray(state.mood.days) ? state.mood.days : [];
+      const value = X.fearGreedAt(days.map(([t0, v]) => ({ t: t0, value: v })), now);
+      const last = days.filter(([t0]) => t0 + X.DAY <= now).slice(-1)[0];
+      return value === null ? null : { value, label: value < X.MOOD_FEAR ? 'extreme fear' : value < 45 ? 'fear' : value <= 55 ? 'neutral' : value <= X.MOOD_GREED ? 'greed' : 'extreme greed', day: last ? new Date(last[0]).toISOString().slice(0, 10) : null, fetchedAt: state.mood.fetchedAt ? new Date(state.mood.fetchedAt).toISOString() : null };
+    })(),
     execution: executionOf(state, costs),
     marks: state.marks, positions, history: state.history.slice(0, 100), log: state.log.slice(0, 100), trainings: state.trainings.slice(0, 30),
     forward: { learning: forwardEvidence(state.history, { learning: true, now }), gated: forwardEvidence(state.history, { learning: false, now }) },
+    entryFunnel: funnelSummary(state, { now }),
     // Real money stays locked; this is how far away the conditions are (all trades, both books).
     // Real money would only ever copy the NORMAL book (strategies past their evidence gate), so the
     // lock counts those trades only; the learning book's research trades never count toward it.
@@ -659,6 +968,8 @@ function statusOf(state, { now = Date.now(), series = {}, chartBars = DEFAULTS.c
     lab: state.lab ? { at: state.lab.at, rule: state.lab.rule, families: state.lab.families, variants: state.lab.variants.length, promoted: state.lab.promoted } : null,
     // The linked wallet's security check (counts only, no address): the board warns from it.
     accountSecurity: accountLink && accountLink.linked ? { ...(accountLink.security || {}), verifiedAt: accountLink.verifiedAt } : null,
+    // The perps account as the server sees it: counts and the chain check only (never an address or an amount).
+    accountPerps: accountLink && accountLink.perps ? (({ linked, positions, agents, checkedAt, chain, error }) => ({ linked: !!linked, positions: Number.isFinite(positions) ? positions : null, agents: Number.isFinite(agents) ? agents : null, checkedAt: checkedAt || null, chain: chain ? { status: chain.status, checkedAt: chain.checkedAt || null } : null, ...(error ? { error: String(error).slice(0, 80) } : {}) }))(accountLink.perps) : null,
     charts
   };
 }
@@ -680,7 +991,7 @@ function saveState(file, state) {
 
 // ---------- CLI ----------
 function parseArgs(argv) {
-  const args = { state: 'data/exchange.json', 'status-out': null, interval: 900, bankroll: undefined, once: false, learn: false, 'train-bars': 3000, retrain: 24, 'stress-days': 0, 'exec-probes': 0, venue: 'coinbase', symbols: null, 'account-public': null, pause: false };
+  const args = { state: 'data/exchange.json', 'status-out': null, interval: 900, bankroll: undefined, once: false, learn: false, 'train-bars': 3000, retrain: 24, 'stress-days': 0, 'exec-probes': 0, venue: 'coinbase', symbols: null, 'account-public': null, pause: false, 'funding-calls': 10 };
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, '');
     if (key === 'once') args.once = true;
@@ -707,7 +1018,7 @@ async function main() {
   const state = loadState(args.state, { bankroll: args.bankroll });
   const getJson = makeGetJson();
   const pause = args.pause || /^(1|true|yes|on)$/i.test(process.env.METYU_PAUSE || '');
-  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', ...(args.symbols ? { symbols: args.symbols } : {}) } });
+  const pilot = createExchangeAutopilot({ getJson, state, options: { bankroll: args.bankroll, learn: args.learn, pause, resetHalt: process.env.METYU_RESET_HALT || '', trainBars: args['train-bars'], retrainHours: args.retrain, stressDays: Math.max(0, Number(args['stress-days']) || 0), execProbes: Math.max(0, Math.min(10, Number(args['exec-probes']) || 0)), venue: X.VENUES[args.venue] ? args.venue : 'coinbase', fundingFile: path.join(path.dirname(path.resolve(args.state)), 'funding.json'), fundingSnapshot: path.join(path.dirname(path.resolve(args.state)), 'funding-snapshot.json'), barFile: path.join(path.dirname(path.resolve(args.state)), 'bars.json'), fundingCalls: Math.max(0, Math.min(30, Number(args['funding-calls']) || 0)), macro: true, news: true, ...(args.symbols ? { symbols: args.symbols } : {}) } });
   console.log(`Metyu exchange autopilot · virtual money only · ${Object.keys(state.positions).length} open · learning book ${args.learn ? 'on' : 'off'} · state ${args.state}`);
   for (;;) {
     try {
@@ -729,4 +1040,4 @@ if (require.main === module) main().catch(error => { console.error(error.message
 
 module.exports = {
   ticketOf, realMoneyPath,
-  executionOf, shadowOpen, shadowClose, shadowSummary, freshShadow, createExchangeAutopilot, learnable, healthOf, applyHaltReset, freshState, makeGetJson, forwardEvidence, statusOf, loadState, saveState, parseArgs, DEFAULTS };
+  executionOf, shadowOpen, shadowClose, shadowSummary, freshShadow, funnelCount, funnelSummary, createExchangeAutopilot, learnable, healthOf, applyHaltReset, freshState, makeGetJson, forwardEvidence, statusOf, loadState, saveState, parseArgs, DEFAULTS };

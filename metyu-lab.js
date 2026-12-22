@@ -157,6 +157,61 @@ const FAMILIES = {
       if (ind.ema50[i] < ind.ema200[i] && price < lower(i) && prevPrice >= lower(i - 1)) return { side: 'SHORT', stop: price + p.stopAtr * a, target: price - p.targetAtr * a };
       return null;
     }
+  },
+  // Added 14 Dec 2026, written down before any run (the owner asked to speed up the search for an edge,
+  // without loosening the gate). The 4 families promoted so far were all trend followers, and all 4
+  // lost on the training window, so these three are deliberately not trend entries.
+  // 9. Volume-climax reversal: a liquidation-style bar (range 2.5+ ATR on 3x+ the 20-bar mean volume)
+  //    closing near its extreme, then the NEXT bar closes back past its midpoint; trade the reversal
+  //    toward the EMA20.
+  'volume climax reversal': {
+    timeframes: [1, 4],
+    grid: [{ volMult: 3, stopAtr: 1 }, { volMult: 4, stopAtr: 1.5 }],
+    signal(c, ind, i, p) {
+      if (i < 22) return null;
+      const k = i - 1, b = c[k], a = ind.atr[k - 1];
+      if (!(a > 0) || b.h - b.l < 2.5 * a) return null;
+      let vol = 0;
+      for (let j = k - 20; j < k; j += 1) vol += c[j].v;
+      if (!(vol > 0) || b.v < p.volMult * vol / 20) return null;
+      const mid = (b.h + b.l) / 2, closePos = (b.c - b.l) / (b.h - b.l), price = c[i].c, target = ind.ema20[i];
+      if (closePos < .25 && price > mid && target > price) return { side: 'LONG', stop: Math.min(b.l, c[i].l) - p.stopAtr * a, target };
+      if (closePos > .75 && price < mid && target < price) return { side: 'SHORT', stop: Math.max(b.h, c[i].h) + p.stopAtr * a, target };
+      return null;
+    }
+  },
+  // 10. UTC-day range breakout: the high/low of the first 8 hours of the UTC day (Asia), then the first
+  //     hourly close beyond it before 20:00 UTC, in the direction of EMA200 (hourly bars only).
+  'UTC-day range breakout': {
+    timeframes: [1],
+    grid: [{ hours: 8, stopAtr: 1.5, targetAtr: 3 }, { hours: 8, stopAtr: 2, targetAtr: 5 }],
+    signal(c, ind, i, p) {
+      const t = c[i].t, hour = new Date(t).getUTCHours();
+      if (hour < p.hours || hour >= 20 || i < 24) return null;
+      const dayStart = t - hour * 3600000;
+      const box = c.slice(i - hour, i - hour + p.hours);
+      if (box.length !== p.hours || box[0].t !== dayStart) return null;
+      const hi = Math.max(...box.map(b => b.h)), lo = Math.min(...box.map(b => b.l));
+      const before = c.slice(i - hour + p.hours, i);                 // already broken out today: no second entry
+      if (before.some(b => b.c > hi || b.c < lo)) return null;
+      const a = ind.atr[i], price = c[i].c;
+      if (price > hi && price > ind.ema200[i]) return { side: 'LONG', stop: price - p.stopAtr * a, target: price + p.targetAtr * a };
+      if (price < lo && price < ind.ema200[i]) return { side: 'SHORT', stop: price + p.stopAtr * a, target: price - p.targetAtr * a };
+      return null;
+    }
+  },
+  // 11. Failed breakout: a new 20-bar high (low) that closes back inside the range on the next bar is a
+  //     trap; trade the other way toward the middle of the range.
+  'failed breakout': {
+    timeframes: [1, 4],
+    grid: [{ n: 20, stopAtr: 1 }, { n: 50, stopAtr: 1.5 }],
+    signal(c, ind, i, p) {
+      if (i < p.n + 3) return null;
+      const k = i - 1, hi = highest(c, k - p.n, k), lo = lowest(c, k - p.n, k), a = ind.atr[i], price = c[i].c, mid = (hi + lo) / 2;
+      if (c[k].h > hi && c[k].c > hi && price < hi && mid < price) return { side: 'SHORT', stop: Math.max(c[k].h, c[i].h) + p.stopAtr * a, target: mid };
+      if (c[k].l < lo && c[k].c < lo && price > lo && mid > price) return { side: 'LONG', stop: Math.min(c[k].l, c[i].l) - p.stopAtr * a, target: mid };
+      return null;
+    }
   }
 };
 

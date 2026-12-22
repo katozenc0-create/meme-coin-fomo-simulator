@@ -21,7 +21,7 @@ if [ -z "$remote" ]; then
   remote="https://github.com/${repo}.git"
 fi
 
-FILES="autopilot.json status.json exchange.json exchange-status.json account.enc.json account-public.json"
+FILES="autopilot.json status.json exchange.json exchange-status.json account.enc.json account-public.json funding-snapshot.json"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 

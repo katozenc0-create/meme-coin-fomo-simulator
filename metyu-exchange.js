@@ -121,9 +121,15 @@
     killDrawdown: .15,        // -15% from the peak: close everything and halt
     cooldownHours: 6,         // no re-entry on a coin for 6 h after a losing trade on it
     timeStopHours: 72,
+    // Profit lock (owner's request, 3 Dec 2026; docs/LESSONS.md): once the best close is 0.5R in profit
+    // the stop goes to +0.1R, at 0.75R to +0.25R, at 1R to +0.5R, so a trade that was in profit never
+    // closes at zero. The 0.5R step came from replaying the 3 Dec incident (3 of 5 trades peaked at
+    // 0.62-0.73R on closes, below the first 0.75R step); on the 2-year training window the three steps
+    // changed the mean by +0.013R against the two-step lock. The ATR trail still runs on top.
+    profitLock: Object.freeze([Object.freeze({ atR: 1, lockR: .5 }), Object.freeze({ atR: .75, lockR: .25 }), Object.freeze({ atR: .5, lockR: .1 })]),
     minTrades: 30,            // the evidence gate's bar, the same as the Prediction Lab's
     minWeeks: 12,             // ...and at least 12 different weeks with trades: trades in one week move together
-    familySize: 10,           // strategies x tiers tested at once (5 x 2): the gate's interval is corrected for them
+    familySize: 18,           // strategies x tiers tested at once (9 x 2): the gate's interval is corrected for them
     liveReviewTrades: 20,     // live watchdog: the last 20 closed trades of a strategy (both books, in R)...
     liveDemoteR: -.25         // ...averaging below -0.25R demote it to the learning book until they recover
   });
@@ -563,8 +569,65 @@
       return null;
     }
   };
-  const TIMEFRAMES = Object.freeze({ trend: 1, breakout: 1, reversion: 1, trend4h: 4, emaCross4h: 4 });
-  const STRATEGIES = Object.freeze({ ...BASE_STRATEGIES, trend4h: { label: 'Trend pullback (4h)', timeframe: 4, grid: BASE_STRATEGIES.trend.grid, signal: BASE_STRATEGIES.trend.signal }, emaCross4h });
+  // Market-regime filter (3 Dec 2026, research/README.md): the 4h trend pullback, skipped while
+  // Bitcoin's 4-hour trend reads "range" (known at the bar's close). On the training window it was
+  // the only regime-filtered variant not negative in both tiers (core -0.02R, satellite +0.05R; the
+  // unfiltered trend4h: -0.06R / -0.04R). Chosen after seeing that window, so it is a learning
+  // candidate only: the learning book collects fresh, forward evidence; its own gate decides.
+  const trend4h = { label: 'Trend pullback (4h)', timeframe: 4, grid: BASE_STRATEGIES.trend.grid, signal: BASE_STRATEGIES.trend.signal };
+  const trend4hCalm = {
+    label: 'Trend pullback (4h), skips BTC ranges', timeframe: 4, grid: BASE_STRATEGIES.trend.grid,
+    signal(candles, ind, i, params, context) {
+      if (context && typeof context.market === 'function' && context.market(candles[i].t + 4 * HOUR) === 'range') return null;
+      return BASE_STRATEGIES.trend.signal(candles, ind, i, params, context);
+    }
+  };
+  // Market-mood filter (3 Dec 2026, research/README.md): the 4h EMA cross, but never with the crowd at an
+  // extreme: no SHORT while the Fear & Greed index is below 25 (extreme fear), no LONG above 75 (extreme
+  // greed). Pre-registered and run once on the training window: core +0.10R, satellite +0.07R (the
+  // unfiltered cross: +0.02R / +0.04R), the only filtered variant positive in both tiers. Chosen after
+  // seeing that window, so a learning candidate; its own gate decides on forward trades. Without the
+  // index (a failed read) the filter stays out of the way.
+  const MOOD_FEAR = 25;
+  const MOOD_GREED = 75;
+  const emaCross4hMood = {
+    label: 'EMA 20/50 cross (4h), not with the crowd at an extreme', timeframe: 4, grid: emaCross4h.grid,
+    signal(candles, ind, i, params, context) {
+      const signal = emaCross4h.signal(candles, ind, i, params, context);
+      if (!signal || !context || typeof context.mood !== 'function') return signal;
+      const mood = context.mood(candles[i].t + 4 * HOUR);
+      if (mood === null) return signal;
+      if (signal.side === 'SHORT' && mood < MOOD_FEAR) return null;
+      if (signal.side === 'LONG' && mood > MOOD_GREED) return null;
+      return signal;
+    }
+  };
+  // Crowding filter (4 Dec 2026, research/crowding.js, pre-registered): never join a crowded side.
+  // A LONG is skipped while the coin's 24h mean funding is above 0.00375%/h (3x Hyperliquid's baseline:
+  // longs crowded and paying heavily); a SHORT while it is below 0 (shorts crowded and paying). On the
+  // 2-year training window it lifted 6 of 7 strategies in at least one tier; by the pre-registered rule
+  // (better AND positive in both tiers) two filtered strategies qualified: the EMA cross (core +0.04R,
+  // satellite +0.07R) and the calm trend pullback (+0.03R / +0.08R). Learning candidates only: their
+  // own gates decide on forward trades. Without funding data the filter stays out of the way.
+  const CROWD_LONG = .0000375;
+  const CROWD_SHORT = 0;
+  const crowded = (signal, context, t) => {
+    if (!signal || !context || typeof context.crowd !== 'function') return false;
+    const funding = context.crowd(t);
+    if (funding === null) return false;
+    return (signal.side === 'LONG' && funding > CROWD_LONG) || (signal.side === 'SHORT' && funding < CROWD_SHORT);
+  };
+  const withCrowdFilter = (base, label) => ({
+    label, timeframe: 4, grid: base.grid,
+    signal(candles, ind, i, params, context) {
+      const signal = base.signal(candles, ind, i, params, context);
+      return crowded(signal, context, candles[i].t + 4 * HOUR) ? null : signal;
+    }
+  });
+  const emaCross4hCrowd = withCrowdFilter(emaCross4h, 'EMA 20/50 cross (4h), never with a crowded side (funding)');
+  const trend4hCalmCrowd = withCrowdFilter(trend4hCalm, 'Trend pullback (4h), skips BTC ranges and crowded sides');
+  const TIMEFRAMES = Object.freeze({ trend: 1, breakout: 1, reversion: 1, trend4h: 4, emaCross4h: 4, trend4hCalm: 4, emaCross4hMood: 4, emaCross4hCrowd: 4, trend4hCalmCrowd: 4 });
+  const STRATEGIES = Object.freeze({ ...BASE_STRATEGIES, trend4h, emaCross4h, trend4hCalm, emaCross4hMood, emaCross4hCrowd, trend4hCalmCrowd });
 
   /**
    * The market's direction: Bitcoin's trend (readChart) on 4-hour bars, each known at its bar's
@@ -586,7 +649,149 @@
     }
     return found;
   }
-  const marketContext = series => (series && series.length ? { market: t => marketTrendAt(series, t) } : null);
+  // ---------- market mood: the crypto Fear & Greed index (alternative.me, daily since Feb 2018) ----------
+  /** [{ t, value }] sorted by day, from alternative.me's answer ({ data: [{ value, timestamp }] }). */
+  function parseFearGreed(answer) {
+    const rows = answer && Array.isArray(answer.data) ? answer.data : null;
+    if (!rows) throw new Error('unexpected Fear & Greed answer');
+    return rows.map(row => ({ t: Number(row.timestamp) * 1000, value: Number(row.value) }))
+      .filter(row => finite(row.t) && finite(row.value) && row.value >= 0 && row.value <= 100)
+      .sort((a, b) => a.t - b.t);
+  }
+  /** The index of the last day that was COMPLETE at time t (a day's value is used only after it ends: no look-ahead). */
+  function fearGreedAt(series, t) {
+    if (!Array.isArray(series) || !series.length) return null;
+    let lo = 0; let hi = series.length - 1; let found = null;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (series[mid].t + DAY <= t) { found = series[mid].value; lo = mid + 1; } else hi = mid - 1;
+    }
+    return found;
+  }
+  // ---------- the economic calendar: FOMC statements (research/events.js) ----------
+  // The Federal Reserve's own calendar (federalreserve.gov/monetarypolicy/fomccalendars.htm): the
+  // statement at 14:00 New York time on each meeting's last day, in UTC. Published about a year ahead:
+  // the steward adds the next year when the Fed posts it (status.events.knownUntil says how far it goes).
+  const FOMC_STATEMENTS = Object.freeze([
+    '2021-01-27T19:00Z', '2021-03-17T18:00Z', '2021-04-28T18:00Z', '2021-06-16T18:00Z', '2021-07-28T18:00Z', '2021-09-22T18:00Z', '2021-11-03T18:00Z', '2021-12-15T19:00Z',
+    '2022-01-26T19:00Z', '2022-03-16T18:00Z', '2022-05-04T18:00Z', '2022-06-15T18:00Z', '2022-07-27T18:00Z', '2022-09-21T18:00Z', '2022-11-02T18:00Z', '2022-12-14T19:00Z',
+    '2023-02-01T19:00Z', '2023-03-22T18:00Z', '2023-05-03T18:00Z', '2023-06-14T18:00Z', '2023-07-26T18:00Z', '2023-09-20T18:00Z', '2023-11-01T18:00Z', '2023-12-13T19:00Z',
+    '2024-01-31T19:00Z', '2024-03-20T18:00Z', '2024-05-01T18:00Z', '2024-06-12T18:00Z', '2024-07-31T18:00Z', '2024-09-18T18:00Z', '2024-11-07T19:00Z', '2024-12-18T19:00Z',
+    '2025-01-29T19:00Z', '2025-03-19T18:00Z', '2025-05-07T18:00Z', '2025-06-18T18:00Z', '2025-07-30T18:00Z', '2025-09-17T18:00Z', '2025-10-29T18:00Z', '2025-12-10T19:00Z',
+    '2026-01-28T19:00Z', '2026-03-18T18:00Z', '2026-04-29T18:00Z', '2026-06-17T18:00Z', '2026-07-29T18:00Z', '2026-09-16T18:00Z', '2026-10-28T18:00Z', '2026-12-09T19:00Z',
+    '2027-01-27T19:00Z', '2027-03-17T18:00Z', '2027-04-28T18:00Z', '2027-06-09T18:00Z', '2027-07-28T18:00Z', '2027-09-15T18:00Z', '2027-10-27T18:00Z', '2027-11-17T19:00Z'
+  ].map(iso => Date.parse(iso)));
+  // No new position from 24 h before a statement to 6 h after (pre-registered, 4 Dec 2026). Over 2
+  // years it lifted all five positive strategies in both tiers, slightly (+0.004 to +0.009R), and
+  // trades held through a statement averaged -0.21R against -0.06R for the rest (191 vs 10,379).
+  const EVENT_WINDOW = Object.freeze({ before: 24 * HOUR, after: 6 * HOUR });
+  /** The FOMC statement whose quiet window contains t (ms), or null. */
+  function eventNear(t) {
+    for (const at of FOMC_STATEMENTS) if (t >= at - EVENT_WINDOW.before && t <= at + EVENT_WINDOW.after) return at;
+    return null;
+  }
+  const nextEvent = t => FOMC_STATEMENTS.find(at => at + EVENT_WINDOW.after >= t) || null;
+
+  // ---------- macro, information only (research/macro.js) ----------
+  // The dollar (Kraken EUR/USD) and gold (Kraken PAXG/USD), daily. A dollar filter was tested on 4 Dec
+  // 2026 and did NOT meet its pre-registered rule (3 of 5 positive strategies better in both tiers, worst
+  // -0.028R), so these figures are shown in the report and never decide a trade.
+  /** Kraken's OHLC answer as sorted [dayStart ms, close] rows. */
+  function parseKrakenDaily(answer) {
+    const result = answer && answer.result;
+    const key = result && Object.keys(result).find(k => k !== 'last');
+    if (!key || !Array.isArray(result[key]) || (answer.error && answer.error.length)) throw new Error('unexpected Kraken OHLC answer');
+    return result[key].map(row => [Number(row[0]) * 1000, Number(row[4])]).filter(([t, c]) => finite(t) && c > 0).sort((a, b) => a[0] - b[0]);
+  }
+  /** The change over the last n COMPLETE days at time t (a day counts only after it has ended), or null. */
+  function changeOverDays(rows, t, n = 20) {
+    if (!Array.isArray(rows)) return null;
+    let k = -1;
+    for (let lo = 0, hi = rows.length - 1; lo <= hi;) { const mid = (lo + hi) >> 1; if (rows[mid][0] + DAY <= t) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+    return k >= n ? rows[k][1] / rows[k - n][1] - 1 : null;
+  }
+
+  // ---------- news, information only: GDELT (super-agent roadmap, phase 5) ----------
+  // GDELT's DOC API covers only the last 3 months, so a news rule cannot be tested on 2 years yet.
+  // The agent records each day's average news tone to build that history; the pre-registered test
+  // (research/README.md) runs once 180 days exist. Headlines are untrusted text: kept as plain,
+  // trimmed strings and never interpreted.
+  const GDELT_TIME = s => { const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(String(s || '')); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN; };
+  const plainText = (value, max) => String(value || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  /** GDELT timelinetone JSON as sorted [time ms, tone] rows. */
+  function parseGdeltTone(answer) {
+    const series = answer && Array.isArray(answer.timeline) ? answer.timeline[0] : null;
+    if (!series || !Array.isArray(series.data)) throw new Error('unexpected GDELT tone answer');
+    return series.data.map(row => [GDELT_TIME(row.date), Number(row.value)]).filter(([t, v]) => finite(t) && finite(v)).sort((a, b) => a[0] - b[0]);
+  }
+  /** GDELT artlist JSON as [{ title, domain, url, at }] (plain text, https links only). */
+  function parseGdeltArticles(answer) {
+    if (!answer || !Array.isArray(answer.articles)) throw new Error('unexpected GDELT article answer');
+    return answer.articles.map(a => ({ title: plainText(a.title, 140), domain: plainText(a.domain, 60), url: /^https:\/\/[^\s"'<>]+$/.test(String(a.url || '')) ? String(a.url).slice(0, 300) : null, at: GDELT_TIME(a.seendate) }))
+      .filter(a => a.title && finite(a.at));
+  }
+  /**
+   * A GDELT failure that means "busy right now", not "down": a 429 (one request per 5 s per shared
+   * address), a 502/503/504 from its overloaded front end (15 Dec 2026: one 503 after five 429s sent
+   * the back-off to 12 h), or a connection it did not accept in time. Asked again in 10 minutes.
+   */
+  const NEWS_BUSY = /\bHTTP (429|502|503|504)\b|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|TimeoutError|aborted due to timeout|^fetch failed$/;
+  /** Daily mean tone: [[dayStart, mean]] for the days in the rows. */
+  function dailyTone(rows) {
+    const days = new Map();
+    for (const [t, v] of rows) { const d = Math.floor(t / DAY) * DAY; const e = days.get(d) || [0, 0]; days.set(d, [e[0] + v, e[1] + 1]); }
+    return [...days.entries()].sort((a, b) => a[0] - b[0]).map(([d, [sum, n]]) => [d, Math.round(sum / n * 1000) / 1000]);
+  }
+
+  // ---------- the funding snapshot: the history in a compact, lossless form ----------
+  // Times as millisecond deltas, rates as integers of 1e-10 (Hyperliquid quotes at most 10 decimals):
+  // about half the size of the plain rows, and decoded back exactly.
+  const FUNDING_SCALE = 1e10;
+  function encodeFundingSnapshot(store, at) {
+    const coins = {};
+    for (const [coin, entry] of Object.entries((store && store.coins) || {})) {
+      let previous = 0;
+      coins[coin] = { cursor: entry.cursor, t: entry.rows.map(([t]) => { const d = t - previous; previous = t; return d; }), r: entry.rows.map(([, rate]) => Math.round(rate * FUNDING_SCALE)) };
+    }
+    return { kind: 'funding-snapshot', version: 1, at, coins };
+  }
+  function decodeFundingSnapshot(snapshot) {
+    if (!snapshot || snapshot.kind !== 'funding-snapshot' || snapshot.version !== 1 || !snapshot.coins || typeof snapshot.coins !== 'object') return null;
+    const coins = {};
+    for (const [coin, entry] of Object.entries(snapshot.coins)) {
+      if (!entry || !Array.isArray(entry.t) || !Array.isArray(entry.r) || entry.t.length !== entry.r.length || !finite(entry.cursor)) return null;
+      let t = 0;
+      const rows = entry.t.map((d, i) => { t += d; return [t, entry.r[i] / FUNDING_SCALE]; });
+      if (rows.some(([time, rate]) => !finite(time) || !finite(rate))) return null;
+      coins[coin] = { cursor: entry.cursor, rows };
+    }
+    return { coins };
+  }
+
+  // ---------- the crowd: Hyperliquid's hourly funding (research/crowding.js) ----------
+  /** Mean hourly funding over the 24 hours before t, from sorted [time, rate] rows; null with fewer than 12 hours. */
+  function fundingMeanAt(rows, t) {
+    if (!Array.isArray(rows) || !rows.length) return null;
+    const lowerBound = x => { let lo = 0; let hi = rows.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (rows[mid][0] < x) lo = mid + 1; else hi = mid; } return lo; };
+    const a = lowerBound(t - DAY);
+    const b = lowerBound(t);
+    if (b - a < 12) return null;
+    let sum = 0;
+    for (let k = a; k < b; k += 1) sum += rows[k][1];
+    return sum / (b - a);
+  }
+  /** Hyperliquid's fundingHistory answer as sorted [time, rate] rows. */
+  function parseFundingHistory(answer) {
+    if (!Array.isArray(answer)) throw new Error('unexpected fundingHistory answer');
+    return answer.map(row => [Number(row && row.time), Number(row && row.fundingRate)]).filter(([t, rate]) => finite(t) && finite(rate)).sort((a, b) => a[0] - b[0]);
+  }
+  const marketContext = (series, mood = null, funding = null) => {
+    const hasMarket = !!(series && series.length);
+    const hasMood = !!(mood && mood.length);
+    const hasFunding = !!(funding && funding.length);
+    if (!hasMarket && !hasMood && !hasFunding) return null;
+    return { market: hasMarket ? t => marketTrendAt(series, t) : () => null, mood: hasMood ? t => fearGreedAt(mood, t) : () => null, crowd: hasFunding ? t => fundingMeanAt(funding, t) : () => null };
+  };
 
   /**
    * The market at a glance: Bitcoin's 4-hour trend (and since when), plus breadth, the number of
@@ -683,7 +888,7 @@
    * autopilot can walk 1-minute bars incrementally. `trail: false` checks a still-forming bar for
    * stop / target / liquidation hits without trailing on its unfinished close.
    */
-  function replayPosition(position, bars, { now = Infinity, costs = COSTS, timeStopHours = RULES.timeStopHours, trail = true } = {}) {
+  function replayPosition(position, bars, { now = Infinity, costs = COSTS, timeStopHours = RULES.timeStopHours, trail = true, profitLock = RULES.profitLock } = {}) {
     const long = position.side === 'LONG';
     const atrValue = position.atr;
     let stop = finite(position.stop) ? position.stop : position.initialStop;
@@ -711,6 +916,16 @@
       if (!trail) continue;
       // Trail only on closes, after the bar is done.
       best = long ? Math.max(best, bar.c) : Math.min(best, bar.c);
+      // Profit lock (RULES.profitLock): keep part of a profit the trade already had on a close.
+      if (finite(position.initialStop) && Math.abs(position.entry - position.initialStop) > 0) {
+        const unit = Math.abs(position.entry - position.initialStop);
+        const peakR = (long ? best - position.entry : position.entry - best) / unit;
+        const step = profitLock.find(level => peakR >= level.atR);
+        if (step) {
+          const lock = long ? position.entry + step.lockR * unit : position.entry - step.lockR * unit;
+          stop = long ? Math.max(stop, lock) : Math.min(stop, lock);
+        }
+      }
       if (finite(atrValue) && atrValue > 0) {
         const moved = long ? best - position.entry : position.entry - best;
         if (moved >= 1.5 * atrValue) {
@@ -734,14 +949,21 @@
    * enters at bar i+1's open; then replayPosition decides the exit on the bars after that. One
    * position at a time. Returns the trades with their R multiple (P&L / risk) after costs.
    */
-  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null } = {}) {
+  /** Every cost (fee, slippage, funding) times `k`: the cost stress test asks whether an edge survives 2x costs. */
+  const COST_STRESS = 2;
+  function stressedCosts(costs = COSTS, k = COST_STRESS) {
+    return { ...costs, feeRate: costs.feeRate * k, slippage: costs.slippage * k, fundingPer8h: costs.fundingPer8h * k };
+  }
+
+  function backtest(candles, strategyName, params, { from = WARMUP, to = candles.length, costs = COSTS, ind = computeIndicators(candles), symbol = '', market = null, mood = null, funding = null, profitLock = RULES.profitLock, events = true, stress = null } = {}) {
     const strategy = STRATEGIES[strategyName];
-    const context = marketContext(market);
+    const context = marketContext(market, mood, funding);
+    const tfMs = timeframeOf(strategyName) * HOUR;
     const trades = [];
     let i = Math.max(from, WARMUP);
     while (i < to - 1) {
       const signal = strategy.signal(candles, ind, i, params, context);
-      if (!signal) { i += 1; continue; }
+      if (!signal || (events && eventNear(candles[i].t + tfMs) !== null)) { i += 1; continue; }
       const next = candles[i + 1];
       // Re-anchor the stop and target to the next bar's open (the real entry), keeping the distances.
       const shift = next.o - candles[i].c;
@@ -749,10 +971,16 @@
       if (!sized) { i += 1; continue; }
       const position = { ...sized, openedAt: next.t, atr: ind.atr[i] };
       // The entry bar itself can stop out or hit the target after the open.
-      const result = replayPosition(position, candles.slice(i + 1, to), { costs });
+      const result = replayPosition(position, candles.slice(i + 1, to), { costs, profitLock });
       if (!result.exit) break;                                          // still open at the end: not counted
       const outcome = settle(position, result.exit.price, result.exit.at, costs);
-      trades.push({ symbol, strategy: strategyName, side: signal.side, openedAt: next.t, closedAt: result.exit.at, entry: position.entry, exit: outcome.exitFill, reason: result.exit.reason, r: outcome.r });
+      const trade = { symbol, strategy: strategyName, side: signal.side, openedAt: next.t, closedAt: result.exit.at, entry: position.entry, exit: outcome.exitFill, reason: result.exit.reason, r: outcome.r };
+      // The cost stress (information only): the same trade, same exit, sized and settled at `stress` costs.
+      if (stress) {
+        const heavy = sizePosition({ side: signal.side, price: next.o, stop: signal.stop + shift, target: signal.target + shift, riskAmount: 100, maxMargin: 1e9, maxLeverage: 1, costs: stress });
+        trade.rStress = heavy ? settle({ ...heavy, openedAt: next.t }, result.exit.price, result.exit.at, stress).r : -1;
+      }
+      trades.push(trade);
       const exitIndex = candles.findIndex(candle => candle.t === result.exit.at);
       i = Math.max(i + 1, exitIndex + 1);
     }
@@ -787,12 +1015,204 @@
     return { trades: rs.length, weeks: groups.length, wins: rs.filter(r => r > 0).length, meanR: mean(rs), ci, ci95, tests, open: enough && ci[0] > 0 };
   }
 
+  // ---------- forward vs backtest (information only): does each strategy live up to its test? ----------
+  /**
+   * For each tier x strategy, the forward trades (both books: the learning book trades the same
+   * signals at small stakes, and R is per unit of risk) against what the walk-forward test expects
+   * (`gate.meanR`, out of sample). Rules fixed in advance (14 Dec 2026): a verdict needs
+   * FORWARD_CHECK.minTrades trades over FORWARD_CHECK.minWeeks weeks; then the weekly block-
+   * bootstrap 95% interval of the live mean either holds the expectation ('consistent'), lies wholly
+   * under it ('below': the test promised more than the market gives) or wholly over it ('above').
+   * It decides nothing: the gate stays the only way into the normal book.
+   * models: { core: { name: strategyStatus }, satellite: {...} } with gate.meanR (and gate.costs2x).
+   */
+  const FORWARD_CHECK = Object.freeze({ minTrades: 10, minWeeks: 2 });
+  function forwardVsBacktest(history, models, { now = Date.now() } = {}) {
+    const rows = [];
+    for (const [tier, strategies] of Object.entries(models || {})) {
+      for (const [name, s] of Object.entries(strategies || {})) {
+        if (!s || !s.gate || !finite(s.gate.meanR)) continue;
+        const trades = (history || []).filter(t => t.strategy === name && (t.tier || 'core') === tier && finite(t.r) && t.risk > 0 && Date.parse(t.closedAt || t.openedAt) <= now);
+        if (!trades.length) continue;
+        const ev = evidenceOfTrades(trades, { tests: 1, minTrades: FORWARD_CHECK.minTrades, minWeeks: FORWARD_CHECK.minWeeks });
+        const expected = s.gate.meanR;
+        const enough = ev.trades >= FORWARD_CHECK.minTrades && ev.weeks >= FORWARD_CHECK.minWeeks;
+        const verdict = !enough ? 'collecting' : ev.ci95[1] < expected ? 'below' : ev.ci95[0] > expected ? 'above' : 'consistent';
+        rows.push({ tier, strategy: name, trades: ev.trades, weeks: ev.weeks, learning: trades.filter(t => t.learning).length, meanR: ev.meanR, ci95: ev.ci95, expected, expected2x: s.gate.costs2x && finite(s.gate.costs2x.meanR) ? s.gate.costs2x.meanR : null, gateOpen: !!s.gate.open, verdict });
+      }
+    }
+    rows.sort((a, b) => b.trades - a.trades);
+    const count = v => rows.filter(r => r.verdict === v).length;
+    return { rule: FORWARD_CHECK, strategies: rows.length, consistent: count('consistent'), below: count('below'), above: count('above'), collecting: count('collecting'), rows };
+  }
+
+  // ---------- data check (information only): what a single bad print could do to a backtest ----------
+  /**
+   * Checks one coin's bars (oldest first, already normalised): missing bars (a gap longer than one
+   * interval), timestamps out of order, and SPIKES: a close beyond `sigmas` robust standard
+   * deviations of the bar-to-bar log return (median absolute deviation x 1.4826) that comes back
+   * at once (the next close undoes at least 75% of it). That is the mark of a bad print. A real
+   * crash also moves 10 sigma, since crypto has fat tails, but it does not undo itself an hour
+   * later; plain big moves are only counted. Flagged for a look, never removed.
+   */
+  function checkCandles(candles, { intervalMs = HOUR, sigmas = 10 } = {}) {
+    const result = { bars: candles.length, missing: 0, longestGapMs: 0, bigMoves: 0, jumps: [], backwards: 0 };
+    if (candles.length < 3) return result;
+    const returns = [];
+    for (let i = 1; i < candles.length; i += 1) {
+      const gap = candles[i].t - candles[i - 1].t;
+      if (gap <= 0) { result.backwards += 1; continue; }
+      if (gap > intervalMs) { result.missing += Math.round(gap / intervalMs) - 1; result.longestGapMs = Math.max(result.longestGapMs, gap - intervalMs); }
+      returns.push({ t: candles[i].t, r: Math.log(candles[i].c / candles[i - 1].c) });
+    }
+    const center = median(returns.map(x => x.r));
+    const spread = 1.4826 * median(returns.map(x => Math.abs(x.r - center)));
+    if (spread > 0) {
+      const big = x => Math.abs((x.r - center) / spread) > sigmas;
+      for (let i = 0; i < returns.length; i += 1) {
+        const x = returns[i];
+        if (!big(x)) continue;
+        result.bigMoves += 1;
+        const back = returns[i + 1];
+        if (back && big(back) && Math.sign(back.r) !== Math.sign(x.r) && Math.abs(x.r + back.r) <= .25 * Math.abs(x.r)) {
+          result.jumps.push({ t: x.t, sigmas: Math.round((x.r - center) / spread * 10) / 10 });
+          i += 1;                                                     // its return is the same event
+        }
+      }
+    }
+    return result;
+  }
+  /** The data check over every coin's training bars: totals and the coins worth a look. */
+  function dataCheck(candlesBySymbol, options = {}) {
+    const rows = Object.entries(candlesBySymbol).map(([symbol, candles]) => ({ symbol, ...checkCandles(candles, options) }));
+    const worst = rows.slice().sort((a, b) => b.longestGapMs - a.longestGapMs)[0];
+    return {
+      coins: rows.length, bars: rows.reduce((s, r) => s + r.bars, 0), missing: rows.reduce((s, r) => s + r.missing, 0),
+      longestGap: worst && worst.longestGapMs > 0 ? { symbol: worst.symbol, hours: Math.round(worst.longestGapMs / HOUR) } : null,
+      jumps: rows.reduce((s, r) => s + r.jumps.length, 0), bigMoves: rows.reduce((s, r) => s + r.bigMoves, 0), backwards: rows.reduce((s, r) => s + r.backwards, 0),
+      flagged: rows.filter(r => r.jumps.length || r.backwards).map(r => ({ symbol: r.symbol, jumps: r.jumps.slice(0, 3).map(j => ({ at: new Date(j.t).toISOString(), sigmas: j.sigmas })), count: r.jumps.length, backwards: r.backwards })).slice(0, 8)
+    };
+  }
+
+  // ---------- bias check (information only): the two backtest traps freqtrade's analysis tools look for ----------
+  /**
+   * LOOKAHEAD: a strategy's signal at bar i must not change when the bars after i are removed. A
+   * strategy or indicator that peeks at the future looks brilliant in a backtest and cannot trade.
+   * WARM-UP: the live tick computes indicators on only `liveBars` hourly bars, while training had
+   * years of them. Recursive indicators (EMA200 above all) depend on where they start, so the same
+   * bar could read differently live than in the backtest that earned the strategy its record.
+   * Both compare every strategy and parameter set at `samples` recent decision points, each on its
+   * own timeframe, without market context (the mood, BTC-trend and crowding filters stay out of the
+   * way; they read their own series). Any difference is counted, with a few examples.
+   */
+  function biasCheck(candles, { liveBars = 900, samples = 12, strategies = STRATEGIES } = {}) {
+    const result = { points: 0, signals: 0, lookahead: 0, warmup: 0, examples: [] };
+    // Decision points end on a closed 4-hour bar, so both timeframes decide there.
+    let e = candles.length - 1;
+    while (e >= 0 && (candles[e].t + HOUR) % (4 * HOUR) !== 0) e -= 1;
+    const timeframes = [...new Set(Object.keys(strategies).map(name => timeframeOf(name, strategies)))];
+    const whole = Object.fromEntries(timeframes.map(tf => [tf, aggregateCandles(candles, tf)]));
+    const wholeInd = Object.fromEntries(timeframes.map(tf => [tf, computeIndicators(whole[tf])]));
+    const same = (a, b) => (!a && !b) || (!!a && !!b && a.side === b.side);
+    for (let k = 0; k < samples && e - liveBars >= 0; k += 1, e -= 4) {
+      const now = candles[e].t + HOUR;
+      const upTo = candles.slice(0, e + 1);
+      const live = candles.slice(e + 1 - liveBars, e + 1);
+      let counted = false;
+      for (const tf of timeframes) {
+        const cut = aggregateCandles(upTo, tf, now);
+        const short = aggregateCandles(live, tf, now);
+        if (short.length < WARMUP || !cut.length) continue;
+        const last = cut[cut.length - 1];
+        const j = whole[tf].findIndex(bar => bar.t === last.t);
+        if (j < 0 || short[short.length - 1].t !== last.t) continue;
+        const cutInd = computeIndicators(cut);
+        const shortInd = computeIndicators(short);
+        counted = true;
+        for (const [name, strategy] of Object.entries(strategies)) {
+          if (timeframeOf(name, strategies) !== tf) continue;
+          for (const params of strategy.grid) {
+            const future = strategy.signal(whole[tf], wholeInd[tf], j, params, null);
+            const honest = strategy.signal(cut, cutInd, cut.length - 1, params, null);
+            const fresh = strategy.signal(short, shortInd, short.length - 1, params, null);
+            if (future || honest || fresh) result.signals += 1;
+            const at = new Date(last.t).toISOString();
+            if (!same(future, honest)) { result.lookahead += 1; if (result.examples.length < 5) result.examples.push({ kind: 'lookahead', strategy: name, at }); }
+            if (!same(honest, fresh)) { result.warmup += 1; if (result.examples.length < 5) result.examples.push({ kind: 'warm-up', strategy: name, at }); }
+          }
+        }
+      }
+      if (counted) result.points += 1;
+    }
+    return result;
+  }
+  /** The bias check over several coins: totals, and the coins with a difference. */
+  function biasChecks(candlesBySymbol, options = {}) {
+    const rows = Object.entries(candlesBySymbol).map(([symbol, candles]) => ({ symbol, ...biasCheck(candles, options) }));
+    const sum = key => rows.reduce((s, r) => s + r[key], 0);
+    return {
+      coins: rows.length, liveBars: options.liveBars || 900, points: sum('points'), signals: sum('signals'), lookahead: sum('lookahead'), warmup: sum('warmup'),
+      flagged: rows.filter(r => r.lookahead || r.warmup).map(r => ({ symbol: r.symbol, lookahead: r.lookahead, warmup: r.warmup, examples: r.examples })).slice(0, 8)
+    };
+  }
+
+  // ---------- the deflated Sharpe ratio (Bailey & Lopez de Prado 2014), information only ----------
+  // Standard normal CDF (Abramowitz-Stegun 7.1.26 erf, |error| < 1.5e-7) and its inverse (Acklam).
+  function normCdf(x) {
+    const z = Math.abs(x) / Math.SQRT2;
+    const t = 1 / (1 + .3275911 * z);
+    const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z);
+    return x >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+  }
+  function normInv(p) {
+    if (!(p > 0 && p < 1)) return p <= 0 ? -Infinity : Infinity;
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    const c = [-.007784894002430293, -.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    const d = [.007784695709041462, .3224671290700398, 2.445134137142996, 3.754408661907416];
+    const lo = .02425;
+    if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p > 1 - lo) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    const q = p - .5; const r = q * q;
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  /** The Sharpe ratio per trade (mean R / standard deviation) with the skewness and (non-excess) kurtosis. */
+  function sharpeOf(rs) {
+    const n = rs.length;
+    if (n < 3) return null;
+    const m = mean(rs);
+    const sd = Math.sqrt(rs.reduce((s, r) => s + (r - m) ** 2, 0) / (n - 1));
+    if (!(sd > 0)) return null;
+    const m2 = rs.reduce((s, r) => s + (r - m) ** 2, 0) / n;
+    const skew = rs.reduce((s, r) => s + (r - m) ** 3, 0) / n / m2 ** 1.5;
+    const kurt = rs.reduce((s, r) => s + (r - m) ** 4, 0) / n / m2 ** 2;
+    return { sharpe: m / sd, skew, kurt, n };
+  }
+  /**
+   * The probability that the true Sharpe ratio beats the best of `trials` worthless strategies, whose
+   * Sharpe ratios spread with `srVariance`. 0.95 or more would be evidence; most are far below.
+   * It charges every trial, so a search that tried many ideas must clear a higher bar.
+   */
+  const EULER_GAMMA = .5772156649;
+  function deflatedSharpe(rs, { trials, srVariance }) {
+    const s = sharpeOf(rs);
+    if (!s || !(trials >= 2) || !(srVariance >= 0)) return null;
+    const sr0 = Math.sqrt(srVariance) * ((1 - EULER_GAMMA) * normInv(1 - 1 / trials) + EULER_GAMMA * normInv(1 - 1 / (trials * Math.E)));
+    const denominator = 1 - s.skew * s.sharpe + (s.kurt - 1) / 4 * s.sharpe ** 2;
+    if (!(denominator > 0)) return null;
+    const probability = normCdf((s.sharpe - sr0) * Math.sqrt(s.n - 1) / Math.sqrt(denominator));
+    return { sharpe: s.sharpe, sr0, probability, trials, passes: probability >= .95 };
+  }
+  /** Every parameter set the training tries, in both tiers: the N the deflated Sharpe ratio charges for. */
+  const trialsTried = () => Object.values(STRATEGIES).reduce((n, strategy) => n + strategy.grid.length, 0) * 2;
+
   /**
    * Walk-forward training over several coins. For each strategy: the parameter set with the best
    * mean R on the first `split` of every coin's history (needs 10+ trades), then the evidence gate
    * judged ONLY on the trades in the remaining, unseen part.
    */
-  function train(candlesBySymbol, { split = .6, costs = COSTS, now = Date.now(), tests = RULES.familySize, market = null, costsBySymbol = null } = {}) {
+  function train(candlesBySymbol, { split = .6, costs = COSTS, now = Date.now(), tests = RULES.familySize, market = null, costsBySymbol = null, mood = null, fundingBySymbol = null, profitLock = RULES.profitLock } = {}) {
+    const fundingOf = symbol => (fundingBySymbol && fundingBySymbol[symbol]) || null;
     // Each coin's own costs when they are known (measured order books), else the common ones.
     const costOf = symbol => (costsBySymbol && costsBySymbol[symbol]) || costs;
     // The market's direction from Bitcoin's hourly bars (given, or found among the coins).
@@ -813,13 +1233,27 @@
       if (!series.length) continue;
       let chosen = null;
       for (const params of STRATEGIES[name].grid) {
-        const rs = series.flatMap(s => backtest(s.candles, name, params, { from: WARMUP, to: s.cut, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries })).map(trade => trade.r);
+        const rs = series.flatMap(s => backtest(s.candles, name, params, { from: WARMUP, to: s.cut, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood, funding: fundingOf(s.symbol), profitLock })).map(trade => trade.r);
         const score = rs.length >= 10 ? mean(rs) : -Infinity;
         if (!chosen || score > chosen.score) chosen = { params, score, inSample: rs.length };
       }
-      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries }));
+      const outTrades = series.flatMap(s => backtest(s.candles, name, chosen.params, { from: s.cut, to: s.candles.length, costs: costOf(s.symbol), ind: s.ind, symbol: s.symbol, market: marketSeries, mood, funding: fundingOf(s.symbol), profitLock, stress: stressedCosts(costOf(s.symbol)) }));
       const gate = evidenceOfTrades(outTrades, { tests });
-      strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate };
+      // Information only, never part of the gate: the unseen trades again at 2x every cost.
+      if (outTrades.length) {
+        const heavy = evidenceOfTrades(outTrades.map(trade => ({ r: trade.rStress, openedAt: trade.openedAt })), { tests: 1 });
+        gate.costs2x = { meanR: heavy.meanR, ci95: heavy.ci95, survives: heavy.meanR > 0 };
+      }
+      strategies[name] = { label: STRATEGIES[name].label, timeframe: timeframeOf(name), params: chosen.params, inSampleTrades: chosen.inSample, inSampleMeanR: finite(chosen.score) ? chosen.score : null, gate, unseen: outTrades.map(trade => trade.r) };
+    }
+    // The deflated Sharpe ratio (information only, never part of the gate): the spread of the unseen
+    // Sharpe ratios across this tier's strategies stands in for the spread of worthless trials.
+    const sharpes = Object.values(strategies).map(s => s.unseen && sharpeOf(s.unseen)).filter(Boolean).map(s => s.sharpe);
+    const srVariance = sharpes.length >= 2 ? sharpes.reduce((sum, x) => sum + (x - mean(sharpes)) ** 2, 0) / (sharpes.length - 1) : null;
+    for (const s of Object.values(strategies)) {
+      const dsr = srVariance === null ? null : deflatedSharpe(s.unseen || [], { trials: trialsTried(), srVariance });
+      if (dsr) s.gate.dsr = dsr;
+      delete s.unseen;
     }
     const bars = series.reduce((sum, s) => sum + s.candles.length, 0);
     return { trainedAt: now, symbols: series.map(s => s.symbol), bars, split, strategies };
@@ -1009,7 +1443,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS, ownerOverride, OVERRIDE_MAX_DAYS, OVERRIDE_WAIVES,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, NEWS_BUSY, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, FORWARD_CHECK, forwardVsBacktest, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,
