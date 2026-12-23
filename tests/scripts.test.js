@@ -276,6 +276,7 @@ test('realtime.sh runs the same crypto settings as the GitHub workflow and keeps
   assert.match(script, /--exec-probes "\$\(probes_for "\$i"\)"/, 'the same 4 probes per 5 minutes as the workflow, not per minute');
   assert.match(script, /METYU_RUNNER=external/);
   assert.match(script, /METYU_LIVE_APPROVED="\$approval_var"/, 'the approval record comes from the repository variable');
+  assert.match(script, /METYU_OWNER_OVERRIDE="\$override_var"/, 'the owner override comes from the repository variable too');
   assert.match(script, /HYPERLIQUID_ADDRESS GH_TOKEN/, 'the ticks never get the account settings or the token');
 });
 
