@@ -8,7 +8,7 @@ What runs there: `scripts/realtime.sh` as a hardened systemd service (`deploy/me
   - the Polymarket tick;
   - the account sync (read-only);
   - a publish to the `autopilot-data` branch, which the Live Board reads;
-  - the owner's phone controls: the repository variables `METYU_PAUSE`, `METYU_LIVE_APPROVED`, `METYU_RESET_HALT` and `METYU_RUNNER`.
+  - the owner's phone controls: the repository variables `METYU_PAUSE`, `METYU_LIVE_APPROVED`, `METYU_OWNER_OVERRIDE`, `METYU_RESET_HALT` and `METYU_RUNNER`.
 
 ## 1. Rent the server (owner)
 - Hetzner Cloud → new project → **Add Server**.

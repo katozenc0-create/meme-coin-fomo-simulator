@@ -46,7 +46,7 @@ is_on() { case "${1:-}" in 1|true|TRUE|True|yes|on) return 0 ;; esac; return 1; 
 # The owner's phone controls. Locally set values are the start; the repository variables replace them
 # whenever GitHub answers (a deleted variable is then off: deleting the approval withdraws it).
 local_pause="${METYU_PAUSE:-}"
-pause_var=""; approval_var="${METYU_LIVE_APPROVED:-}"; reset_var="${METYU_RESET_HALT:-}"; runner_var=""
+pause_var=""; approval_var="${METYU_LIVE_APPROVED:-}"; override_var="${METYU_OWNER_OVERRIDE:-}"; reset_var="${METYU_RESET_HALT:-}"; runner_var=""
 read_vars() {
   [ "$publish" = 1 ] || { runner_var=external; return 0; }
   local out name value
@@ -54,11 +54,12 @@ read_vars() {
     echo "realtime: could not read the repository variables (the last values are kept)"
     return 0
   fi
-  pause_var=""; approval_var=""; reset_var=""; runner_var=""
+  pause_var=""; approval_var=""; override_var=""; reset_var=""; runner_var=""
   while IFS=$'\t' read -r name value; do
     case "$name" in
       METYU_PAUSE) pause_var="$value" ;;
       METYU_LIVE_APPROVED) approval_var="$value" ;;
+      METYU_OWNER_OVERRIDE) override_var="$value" ;;
       METYU_RESET_HALT) reset_var="$value" ;;
       METYU_RUNNER) runner_var="$value" ;;
     esac
@@ -96,7 +97,7 @@ while [ "$stop" = 0 ]; do
   fi
   PAUSE=(--learn)
   if is_on "$local_pause" || is_on "$pause_var"; then PAUSE=(--learn --pause); fi
-  env "${NO_SECRETS[@]}" METYU_LIVE_APPROVED="$approval_var" METYU_RESET_HALT="$reset_var" \
+  env "${NO_SECRETS[@]}" METYU_LIVE_APPROVED="$approval_var" METYU_OWNER_OVERRIDE="$override_var" METYU_RESET_HALT="$reset_var" \
     node exchange-autopilot.js --once "${EXCHANGE_ARGS[@]}" --exec-probes "$(probes_for "$i")" "${PAUSE[@]}" --state data/exchange.json \
     --status-out data/exchange-status.json --account-public data/account-public.json || echo "realtime: exchange tick failed"
   if [ $((i % 5)) -eq 0 ]; then

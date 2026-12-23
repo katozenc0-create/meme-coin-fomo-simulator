@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.43.1: the always-on machine reads the owner override
+
+- `scripts/realtime.sh` read `METYU_LIVE_APPROVED` but not `METYU_OWNER_OVERRIDE`, so with `METYU_RUNNER=external` the override (2.43.0) never reached the agent. It now reads and passes it the same way. Nothing changes while the variable is unset.
+
 ## 2.43.0: the owner's evidence override
 
 - **`METYU_OWNER_OVERRIDE`.** A repository variable only the owner sets (`2026-12-03..2026-12-16 evidence hyperliquid`, at most 14 days). While current it waives the `trades` and `edge` real-money conditions, shown as "WAIVED" with the measured value. Risk, the read-only account, the approval record, `LIVE_LIMITS` and the training days still apply. Read by `autopilot.yml` and `repo-vars.js`; in the status as `override`.
