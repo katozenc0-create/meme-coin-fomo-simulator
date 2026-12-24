@@ -767,6 +767,12 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     await refreshNews();
     const marketSeries = X.marketTrendSeries(series['BTC-USD'], t);
     const mood = moodSeries();
+    // The sequential evidence gate (opt-in, rules.gateMode): the family is frozen once, then forward
+    // trades are scored every tick. In 'classic' mode it is information only (gate.sequential).
+    if (state.model && state.model.strategies) {
+      if (!state.sequential) state.sequential = X.registerCandidates(state.model, { now: t });
+      X.applySequentialGate(state.model, X.sequentialGate(state.history, state.sequential, { now: t }), { mode: rules.gateMode });
+    }
     // Strategies grouped by timeframe: each group acts once per closed bar of its own timeframe.
     const groups = {};
     for (const name of Object.keys(strategies)) (groups[X.timeframeOf(name, strategies)] = groups[X.timeframeOf(name, strategies)] || []).push(name);

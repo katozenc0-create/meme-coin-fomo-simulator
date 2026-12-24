@@ -130,6 +130,7 @@
     minTrades: 30,            // the evidence gate's bar, the same as the Prediction Lab's
     minWeeks: 12,             // ...and at least 12 different weeks with trades: trades in one week move together
     familySize: 18,           // strategies x tiers tested at once (9 x 2): the gate's interval is corrected for them
+    gateMode: 'classic',      // 'classic': the training-window gate above decides. 'sequential' (opt-in, see sequentialGate): pre-registered candidates, forward trades only, Holm
     liveReviewTrades: 20,     // live watchdog: the last 20 closed trades of a strategy (both books, in R)...
     liveDemoteR: -.25         // ...averaging below -0.25R demote it to the learning book until they recover
   });
@@ -1046,6 +1047,135 @@
     return { rule: FORWARD_CHECK, strategies: rows.length, consistent: count('consistent'), below: count('below'), above: count('above'), collecting: count('collecting'), rows };
   }
 
+  // ---------- sequential evidence gate (opt-in: RULES.gateMode 'sequential') ----------
+  /**
+   * A second way to open the gate, built to show a real edge sooner WITHOUT a looser error rate.
+   * Rules fixed before any result is seen (24 Dec 2026):
+   *  - Pre-registration: once, a small family of candidates is frozen (registerCandidates): at most
+   *    `maxCandidates`, ranked by the training window's weekly 95% lower bound, never one that the
+   *    training window already proves to lose. Only trades OPENED after that moment count.
+   *  - Forward trades only (both books, in R): no backtest trade, so no choice made on the
+   *    training window can leak into the test.
+   *  - One observation per COMPLETED calendar week (the mean R of the trades closed that week): trades
+   *    of one week move together, and a week still running is never looked at.
+   *  - A test that may be checked every tick: a betting e-process (Waudby-Smith & Ramdas 2023) for
+   *    "mean weekly R <= 0". Its running peak gives an anytime-valid p-value = 1 / peak, so checking
+   *    it again and again does not inflate the error rate (repeated bootstrap looks would).
+   *  - Holm's step-down across the family (family-wise error <= alpha, as Bonferroni, never larger).
+   *  - The bars of the classic gate stay: 30+ trades over 12+ weeks before a gate can open.
+   *  - Assumption: no week's mean R is below `rFloor` (-1.5R; a stop costs about -1R). A week below
+   *    it retires that candidate for good: its gate can no longer open.
+   * The cost: forward evidence starts from zero at registration, so it takes calendar time.
+   */
+  const SEQUENTIAL_GATE = Object.freeze({ alpha: .05, maxCandidates: 4, rFloor: -1.5, lambdaMax: .5, minTrades: RULES.minTrades, minWeeks: RULES.minWeeks });
+
+  /** Freezes the family once: model = { strategies, satellite: { strategies } } as `train` returns. */
+  function registerCandidates(model, { now = Date.now(), config = SEQUENTIAL_GATE } = {}) {
+    const rows = [];
+    for (const [tier, tierModel] of [['core', model], ['satellite', model && model.satellite]]) {
+      for (const [name, s] of Object.entries((tierModel && tierModel.strategies) || {})) {
+        const gate = s && s.gate;
+        const ci = gate && (gate.ci95 || gate.ci);
+        if (!Array.isArray(ci)) continue;
+        const proven = gate.trades >= config.minTrades && (gate.weeks === undefined || gate.weeks >= config.minWeeks) && ci[1] <= 0;
+        if (!proven) rows.push({ tier, strategy: name, lower: ci[0] });
+      }
+    }
+    rows.sort((a, b) => (b.lower - a.lower) || a.tier.localeCompare(b.tier) || a.strategy.localeCompare(b.strategy));
+    return {
+      registeredAt: new Date(now).toISOString(),
+      rule: `top ${config.maxCandidates} by the training window's weekly 95% lower bound, none proven to lose; forward trades opened after registeredAt`,
+      candidates: rows.slice(0, config.maxCandidates).map(({ tier, strategy }) => ({ tier, strategy }))
+    };
+  }
+
+  /** Mean R per completed calendar week of closing, oldest first: [{ week, n, mean }]. */
+  function weeklyMeans(trades, { now = Date.now() } = {}) {
+    const current = weekOf(now);
+    const byWeek = new Map();
+    for (const trade of trades) {
+      const week = weekOf(Date.parse(trade.closedAt));
+      if (!(week < current)) continue;
+      if (!byWeek.has(week)) byWeek.set(week, []);
+      byWeek.get(week).push(trade.r);
+    }
+    return [...byWeek.entries()].sort(([a], [b]) => a - b).map(([week, rs]) => ({ week, n: rs.length, mean: mean(rs) }));
+  }
+
+  /**
+   * Betting e-process against "mean <= 0" on weekly means x_1, x_2, ...: wealth *= 1 + lambda_t x_t,
+   * with lambda_t in [0, lambdaMax] chosen from the earlier weeks only (a predictable plug-in of
+   * mean / variance, starting from a prior of mean 0, variance 1). Under the null its wealth is a
+   * nonnegative supermartingale, so P(peak ever >= 1/a) <= a (Ville's inequality).
+   */
+  function eProcess(xs, { rFloor = SEQUENTIAL_GATE.rFloor, lambdaMax = SEQUENTIAL_GATE.lambdaMax } = {}) {
+    let wealth = 1; let peak = 1; let n = 0; let sum = 0; let sumSq = 0; let retired = false;
+    for (const x of xs) {
+      if (!(x >= rFloor)) { retired = true; wealth = 0; break; }
+      const mu = sum / (n + 1);
+      const variance = Math.max(.01, (sumSq + 1) / (n + 1) - mu * mu);
+      const lambda = Math.min(lambdaMax, Math.max(0, mu / variance));
+      wealth *= 1 + lambda * x;
+      peak = Math.max(peak, wealth);
+      n += 1; sum += x; sumSq += x * x;
+    }
+    return { wealth, peak, weeks: n, retired };
+  }
+
+  /**
+   * The sequential gate for a registered family. history: closed trades { strategy, tier, r, risk,
+   * openedAt, closedAt }. Returns null without a registry; else one row per candidate with its
+   * e-value, anytime-valid p, Holm decision and `open` (Holm AND 30+ trades AND 12+ weeks AND not retired).
+   */
+  function sequentialGate(history, registry, { now = Date.now(), config = SEQUENTIAL_GATE } = {}) {
+    if (!registry || !Array.isArray(registry.candidates) || !registry.candidates.length) return null;
+    const since = Date.parse(registry.registeredAt);
+    if (!finite(since)) return null;
+    const rows = registry.candidates.map(({ tier, strategy }) => {
+      const trades = (history || []).filter(t => t.strategy === strategy && (t.tier || 'core') === tier && finite(t.r) && t.risk > 0 && t.closedAt && Date.parse(t.openedAt) >= since && Date.parse(t.closedAt) <= now);
+      const weeks = weeklyMeans(trades, { now });
+      const e = eProcess(weeks.map(w => w.mean), config);
+      const counted = weeks.reduce((sum, w) => sum + w.n, 0);
+      return {
+        tier, strategy, trades: counted, weeks: weeks.length, meanR: counted ? weeks.reduce((sum, w) => sum + w.mean * w.n, 0) / counted : 0,
+        eValue: e.peak, p: e.retired ? 1 : Math.min(1, 1 / e.peak), retired: e.retired,
+        enough: counted >= config.minTrades && weeks.length >= config.minWeeks
+      };
+    });
+    // Holm: the k-th smallest p (k = 0, 1, ...) must be <= alpha / (m - k), stopping at the first failure.
+    const m = rows.length;
+    const order = rows.map((row, i) => i).sort((a, b) => rows[a].p - rows[b].p);
+    for (const row of rows) row.rejected = false;
+    for (let k = 0; k < m; k += 1) {
+      const row = rows[order[k]];
+      row.threshold = config.alpha / (m - k);
+      if (row.p <= row.threshold) row.rejected = true; else break;
+    }
+    for (const row of rows) row.open = row.rejected && row.enough && !row.retired;
+    return { registeredAt: registry.registeredAt, alpha: config.alpha, family: m, needE: m / config.alpha, rows };
+  }
+
+  /**
+   * Puts the sequential result on each strategy's gate (`gate.sequential`, information). Only in
+   * mode 'sequential' does it decide: gate.open becomes the sequential decision and the training
+   * window's own verdict is kept as gate.classicOpen.
+   */
+  function applySequentialGate(model, result, { mode = RULES.gateMode } = {}) {
+    const rowOf = (tier, name) => result && result.rows.find(row => row.tier === tier && row.strategy === name);
+    for (const [tier, tierModel] of [['core', model], ['satellite', model && model.satellite]]) {
+      for (const [name, s] of Object.entries((tierModel && tierModel.strategies) || {})) {
+        if (!s || !s.gate) continue;
+        const row = rowOf(tier, name);
+        s.gate.sequential = row ? { trades: row.trades, weeks: row.weeks, meanR: row.meanR, eValue: row.eValue, needE: result.needE, p: row.p, rejected: row.rejected, retired: row.retired, open: row.open } : null;
+        if (mode !== 'sequential') continue;
+        if (!('classicOpen' in s.gate)) s.gate.classicOpen = !!s.gate.open;
+        s.gate.open = !!(row && row.open);
+        s.gate.mode = 'sequential';
+      }
+    }
+    return model;
+  }
+
   // ---------- data check (information only): what a single bad print could do to a backtest ----------
   /**
    * Checks one coin's bars (oldest first, already normalised): missing bars (a gap longer than one
@@ -1443,7 +1573,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS, ownerOverride, OVERRIDE_MAX_DAYS, OVERRIDE_WAIVES,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, NEWS_BUSY, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, FORWARD_CHECK, forwardVsBacktest, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
+    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, NEWS_BUSY, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, FORWARD_CHECK, forwardVsBacktest, SEQUENTIAL_GATE, registerCandidates, weeklyMeans, eProcess, sequentialGate, applySequentialGate, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,
