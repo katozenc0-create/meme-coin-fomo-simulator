@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.43.2: the gate's description matches its test count
+
+- README and the comment on `evidenceOfTrades` still said 5 strategies × 2 tiers (10 tests, 99.5%). The code has used `familySize: 18` (9 × 2, about 99.7%) since the last candidates joined. Text only; no rule changed.
+
 ## 2.43.1: the always-on machine reads the owner override
 
 - `scripts/realtime.sh` read `METYU_LIVE_APPROVED` but not `METYU_OWNER_OVERRIDE`, so with `METYU_RUNNER=external` the override (2.43.0) never reached the agent. It now reads and passes it the same way. Nothing changes while the variable is unset.

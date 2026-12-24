@@ -995,8 +995,8 @@
   /**
    * The evidence gate, honest about two things (Bailey & Lopez de Prado on backtest overfitting):
    *  - dependence: the interval comes from a WEEKLY block bootstrap (see blockBootstrapCI);
-   *  - multiple testing: `tests` hypotheses are judged at once (5 strategies x 2 tiers), so the
-   *    interval that must clear zero is Bonferroni-corrected (95% -> 99.5% for 10 tests).
+   *  - multiple testing: `tests` hypotheses are judged at once (RULES.familySize: 9 strategies x 2
+   *    tiers = 18), so the interval that must clear zero is Bonferroni-corrected (95% -> ~99.7%).
    * trades: [{ r, openedAt (ms or ISO) }]. `ci95` (weekly, uncorrected) says whether a strategy is
    * still undecided (learning book) or proven to lose; `ci` (corrected) opens the gate.
    */
