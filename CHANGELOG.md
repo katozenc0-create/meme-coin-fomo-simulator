@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.44.0: an opt-in sequential evidence gate
+
+- **`RULES.gateMode`** (default `'classic'`: nothing changes). The `'sequential'` mode opens a gate from forward trades only, for a small pre-registered family (at most 4, frozen once in `state.sequential`), with a betting e-process per candidate (one observation per completed week, anytime-valid, so checking every tick does not inflate the error) and Holm's step-down across the family (family-wise error ≤ 5%). The 30-trade and 12-week bars stay.
+- In classic mode the result is information only, as `gate.sequential` on each strategy in the status. New engine functions: `registerCandidates`, `weeklyMeans`, `eProcess`, `sequentialGate`, `applySequentialGate`; tests in `tests/sequential-gate.test.js` (a known edge opens, no-edge series stay closed).
+
 ## 2.43.2: the gate's description matches its test count
 
 - README and the comment on `evidenceOfTrades` still said 5 strategies × 2 tiers (10 tests, 99.5%). The code has used `familySize: 18` (9 × 2, about 99.7%) since the last candidates joined. Text only; no rule changed.
