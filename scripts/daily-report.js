@@ -91,6 +91,15 @@ function report({ exchange, polymarket, account = null, now = Date.now() }) {
       const judged = fc.rows.filter(r => r.verdict !== 'collecting');
       lines.push(`- Forward vs backtest (information only; a verdict needs ${fc.rule.minTrades}+ trades over ${fc.rule.minWeeks}+ weeks): ${fc.consistent} consistent, ${fc.below} below, ${fc.above} above, ${fc.collecting} collecting${judged.length ? ` · ${judged.map(r => `${r.tier} ${r.strategy} ${pct(r.meanR)} live [${r.ci95[0].toFixed(2)}, ${r.ci95[1].toFixed(2)}] vs ${pct(r.expected)} tested: ${r.verdict}`).join(' · ')}` : ''}`);
     }
+    // Sequential gate (information only while rules.gateMode is 'classic'): the pre-registered family's forward evidence.
+    const seqRows = [];
+    for (const [tier, tm] of [['core', exchange.model], ['satellite', exchange.model && exchange.model.satellite]]) {
+      for (const [name, s] of Object.entries((tm && tm.strategies) || {})) if (s && s.gate && s.gate.sequential) seqRows.push({ tier, name, ...s.gate.sequential });
+    }
+    if (seqRows.length) {
+      const mode = (exchange.rules && exchange.rules.gateMode) || 'classic';
+      lines.push(`- Sequential gate (${mode === 'sequential' ? 'DECIDES' : 'information only; the classic gate decides'}): ${seqRows.filter(r => r.open).length} of ${seqRows.length} registered open · ${seqRows.map(r => `${r.tier} ${r.name} ${r.trades} trades/${r.weeks} wk, e ${r.eValue.toFixed(1)} of ${r.needE}${r.retired ? ' (retired)' : ''}`).join(' · ')}`);
+    }
     if (f) lines.push(`- Forward test (normal book): ${f.trades} trades over ${f.weeks ?? '?'} weeks, mean ${f.meanR.toFixed(2)}R`);
     if (exchange.live) lines.push(`- Real money: LOCKED, ${exchange.live.met}/${exchange.live.total}; next: ${(exchange.live.conditions.find(c => !c.ok) || { text: 'all met: owner decides' }).text}`);
     const execution = exchange.execution && exchange.execution.coins ? exchange.execution : null;

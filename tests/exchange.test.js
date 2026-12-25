@@ -1421,6 +1421,10 @@ test('forward vs backtest: each strategy live against its walk-forward expectati
   const { report } = require('../scripts/daily-report.js');
   const text = report({ exchange: { available: true, account: { equity: 10000, bankroll: 10000, peak: 10000, trades: 0 }, positions: [], history: [], forwardCheck: check }, polymarket: null, now: start + 30 * W });
   assert.match(text, /Forward vs backtest \(information only; a verdict needs 10\+ trades over 2\+ weeks\): 1 consistent, 1 below, 1 above, 1 collecting/);
+  const seq = { trades: 3, weeks: 1, meanR: 0.2, eValue: 1.4, needE: 80, p: 0.7, rejected: false, retired: false, open: false };
+  const model = { strategies: { trend: { gate: { open: false, meanR: 0, ci: [-0.2, 0.2], weeks: 20, sequential: null } } }, satellite: { strategies: { reversion: { gate: { open: false, meanR: 0.1, ci: [-0.1, 0.3], weeks: 20, sequential: seq } } } } };
+  const text2 = report({ exchange: { available: true, account: { equity: 10000, bankroll: 10000, peak: 10000, trades: 0 }, positions: [], history: [], rules: { gateMode: 'classic' }, model }, polymarket: null, now: start + 30 * W });
+  assert.match(text2, /Sequential gate \(information only; the classic gate decides\): 0 of 1 registered open · satellite reversion 3 trades\/1 wk, e 1\.4 of 80/);
   assert.match(text, /core breakout -0\.\d\dR live \[-0\.\d\d, -0\.\d\d\] vs \+0\.20R tested: below/);
 });
 
