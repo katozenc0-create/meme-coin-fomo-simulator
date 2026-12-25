@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.44.1: the daily report shows the sequential gate
+
+- `scripts/daily-report.js` adds a "Sequential gate" line: the registered candidates' forward trades, weeks and e-value against the bar, and whether the mode decides (it does not while `gateMode` is `'classic'`). Information only; no rule changed.
+
 ## 2.44.0: an opt-in sequential evidence gate
 
 - **`RULES.gateMode`** (default `'classic'`: nothing changes). The `'sequential'` mode opens a gate from forward trades only, for a small pre-registered family (at most 4, frozen once in `state.sequential`), with a betting e-process per candidate (one observation per completed week, anytime-valid, so checking every tick does not inflate the error) and Holm's step-down across the family (family-wise error ≤ 5%). The 30-trade and 12-week bars stay.
