@@ -131,6 +131,10 @@
     minWeeks: 12,             // ...and at least 12 different weeks with trades: trades in one week move together
     familySize: 18,           // strategies x tiers tested at once (9 x 2): the gate's interval is corrected for them
     gateMode: 'classic',      // 'classic': the training-window gate above decides. 'sequential' (opt-in, see sequentialGate): pre-registered candidates, forward trades only, Holm
+    // The learning book retires a strategy that is proven to lose once costs double (26 Dec 2026): at least
+    // learnRetireTrades out-of-sample trades and a doubled-cost 95% interval entirely below zero. It only
+    // narrows the learning book; the evidence gate, the gated book and real money are untouched.
+    learnRetireTrades: 300,
     liveReviewTrades: 20,     // live watchdog: the last 20 closed trades of a strategy (both books, in R)...
     liveDemoteR: -.25         // ...averaging below -0.25R demote it to the learning book until they recover
   });
@@ -627,6 +631,11 @@
   });
   const emaCross4hCrowd = withCrowdFilter(emaCross4h, 'EMA 20/50 cross (4h), never with a crowded side (funding)');
   const trend4hCalmCrowd = withCrowdFilter(trend4hCalm, 'Trend pullback (4h), skips BTC ranges and crowded sides');
+  // Filtered variants and the strategy each one narrows (same signal, one more filter). When both fire on a
+  // coin, the learning book takes the more specific one first (signalOrder), so a variant can collect its
+  // own forward trades instead of always losing the coin's one slot to its base.
+  const FILTERED_OF = Object.freeze({ trend4hCalm: 'trend4h', trend4hCalmCrowd: 'trend4hCalm', emaCross4hMood: 'emaCross4h', emaCross4hCrowd: 'emaCross4h' });
+  const filterDepth = name => { let depth = 0; for (let n = name; FILTERED_OF[n] && depth < 10; n = FILTERED_OF[n]) depth += 1; return depth; };
   const TIMEFRAMES = Object.freeze({ trend: 1, breakout: 1, reversion: 1, trend4h: 4, emaCross4h: 4, trend4hCalm: 4, emaCross4hMood: 4, emaCross4hCrowd: 4, trend4hCalmCrowd: 4 });
   const STRATEGIES = Object.freeze({ ...BASE_STRATEGIES, trend4h, emaCross4h, trend4hCalm, emaCross4hMood, emaCross4hCrowd, trend4hCalmCrowd });
 
@@ -1573,7 +1582,7 @@
     LIVE_LIMITS, liveReadiness, TRAINING_DAYS, liveApproval, APPROVAL_MAX_DAYS, ownerOverride, OVERRIDE_MAX_DAYS, OVERRIDE_WAIVES,
     ACCOUNT_FRESH_HOURS, accountFresh,
     EXECUTION, parseBook, bookImpact, bookSample, costsFor, median, VENUES, venueCoin, parseHyperliquidBook, parseHyperliquidFunding, parseHyperliquidMids,
-    TIMEFRAMES, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, NEWS_BUSY, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, FORWARD_CHECK, forwardVsBacktest, SEQUENTIAL_GATE, registerCandidates, weeklyMeans, eProcess, sequentialGate, applySequentialGate, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
+    TIMEFRAMES, FILTERED_OF, filterDepth, timeframeOf, aggregateCandles, marketTrendSeries, marketTrendAt, marketContext, parseFearGreed, fearGreedAt, MOOD_FEAR, MOOD_GREED, fundingMeanAt, parseFundingHistory, CROWD_LONG, CROWD_SHORT, FOMC_STATEMENTS, EVENT_WINDOW, eventNear, nextEvent, parseKrakenDaily, changeOverDays, encodeFundingSnapshot, decodeFundingSnapshot, parseGdeltTone, parseGdeltArticles, NEWS_BUSY, dailyTone, marketSummary, liveReview, openRisk, SATELLITE, tierOf, leverageTier, LEVERAGE_TIERS, blockBootstrapCI, evidenceOfTrades, FORWARD_CHECK, forwardVsBacktest, SEQUENTIAL_GATE, registerCandidates, weeklyMeans, eProcess, sequentialGate, applySequentialGate, checkCandles, dataCheck, biasCheck, biasChecks, normCdf, normInv, sharpeOf, deflatedSharpe, trialsTried, COST_STRESS, stressedCosts,
     HOUR, DAY, SYMBOLS, KRAKEN_PAIRS, COSTS, RULES, WARMUP, STRATEGIES,
     createRng, bootstrapCI, mean,
     normaliseCandles, parseCoinbaseCandles, parseKrakenCandles, closedCandles, fetchCandles,

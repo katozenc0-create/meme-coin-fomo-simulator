@@ -225,7 +225,30 @@ function learnable(trained) {
   // Undecided by the plain 95% weekly interval (not the corrected one, which would make almost
   // anything look undecided): too few trades or weeks, or an interval that still reaches above 0.
   const ci = gate.ci95 || gate.ci;
+  // Retired (26 Dec 2026): enough out-of-sample trades and a loss even the doubled-cost interval
+  // cannot rescue. Live, the 1h trend pullback lost 12.7R over 191 learning trades while its training
+  // window (2,798 trades, both tiers) failed the doubled-cost test. A later retraining can bring it back.
+  const stressed = gate.costs2x && (gate.costs2x.ci95 || gate.costs2x.ci);
+  if (gate.trades >= X.RULES.learnRetireTrades && Array.isArray(stressed) && stressed[1] < 0) return false;
   return gate.trades < X.RULES.minTrades || (gate.weeks !== undefined && gate.weeks < X.RULES.minWeeks) || ci[1] > 0;
+}
+
+/**
+ * The order in which one coin's strategies may take its single slot (26 Dec 2026). Before, the 1h
+ * strategies always went first and a filtered variant never beat its base, so the sequential gate's
+ * pre-registered candidates collected no forward trades at all. Now: open gates first, then the
+ * candidates of this tier, then the more specific filtered variants, then the rest in their usual order.
+ * `entries` are [timeframe, name] pairs; it returns them sorted. No parameter is fitted here.
+ */
+function signalOrder(entries, { tierModel, tier = 'core', sequential } = {}) {
+  const candidates = new Set(((sequential && sequential.candidates) || []).filter(c => (c.tier || 'core') === tier).map(c => c.strategy));
+  const rank = ([, name], index) => {
+    const trained = tierModel && tierModel.strategies && tierModel.strategies[name];
+    return [trained && trained.gate && trained.gate.open ? 0 : 1, candidates.has(name) ? 0 : 1, -X.filterDepth(name), index];
+  };
+  return entries.map((entry, index) => ({ entry, key: rank(entry, index) }))
+    .sort((a, b) => { for (let k = 0; k < a.key.length; k++) if (a.key[k] !== b.key[k]) return a.key[k] - b.key[k]; return 0; })
+    .map(row => row.entry);
 }
 
 /**
@@ -777,20 +800,27 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
     const groups = {};
     for (const name of Object.keys(strategies)) (groups[X.timeframeOf(name, strategies)] = groups[X.timeframeOf(name, strategies)] || []).push(name);
     for (const [symbol, hourly] of Object.entries(series)) {
-     for (const [tf, names] of Object.entries(groups).sort(([a], [b]) => a - b)) {
-      if (state.account.halted || state.paused || Object.values(state.positions).some(held => held.symbol === symbol)) break;
-      const candles = Number(tf) === 1 ? hourly : X.aggregateCandles(hourly, Number(tf), t);
-      if (candles.length < X.WARMUP) continue;
-      const bar = candles[candles.length - 1];
-      const key = Number(tf) === 1 ? symbol : `${symbol}@${tf}h`;
-      if (state.lastSignalBar[key] === bar.t) continue;
-      state.lastSignalBar[key] = bar.t;
-      const ind = X.computeIndicators(candles);
-      const reading = X.readChart(candles, ind);
+      if (state.account.halted || state.paused || Object.values(state.positions).some(held => held.symbol === symbol)) continue;
+      // Each timeframe with a new closed bar is read once; then all its strategies compete for the coin's
+      // one slot in signalOrder (candidates and filtered variants first), not timeframe by timeframe.
+      const fresh = {};
+      for (const tf of Object.keys(groups).sort((a, b) => a - b)) {
+        const candles = Number(tf) === 1 ? hourly : X.aggregateCandles(hourly, Number(tf), t);
+        if (candles.length < X.WARMUP) continue;
+        const bar = candles[candles.length - 1];
+        const key = Number(tf) === 1 ? symbol : `${symbol}@${tf}h`;
+        if (state.lastSignalBar[key] === bar.t) continue;
+        state.lastSignalBar[key] = bar.t;
+        const ind = X.computeIndicators(candles);
+        fresh[tf] = { candles, bar, ind, reading: X.readChart(candles, ind) };
+      }
+      if (!Object.keys(fresh).length) continue;
       const context = X.marketContext(marketSeries, mood, fundingRowsOf(symbol));
       const tier = X.tierOf(symbol);
       const tierModel = tier === 'core' ? state.model : state.model && state.model.satellite;
-      for (const name of names) {
+      const entries = Object.keys(fresh).sort((a, b) => a - b).flatMap(tf => groups[tf].map(name => [tf, name]));
+      for (const [tf, name] of signalOrder(entries, { tierModel, tier, sequential: state.sequential })) {
+        const { candles, bar, ind, reading } = fresh[tf];
         const trained = tierModel && tierModel.strategies[name];
         const params = trained ? trained.params : strategies[name].grid[0];
         const signal = strategies[name].signal(candles, ind, candles.length - 1, params, context);
@@ -818,7 +848,6 @@ function createExchangeAutopilot({ getJson, now = () => Date.now(), state = fres
         const opened = admitAndOpen({ leverage, symbol, tier, strategy: name, label: `${strategies[name].label}${tier === 'core' ? '' : ` [${tier}]`}`, signal, bar, atrValue: ind.atr[candles.length - 1], price: priceOf(symbol), book, reading });
         if (opened) { funnelCount(state, t, book); break; }             // one position per coin
       }
-     }
     }
 
     state.lastTick = new Date(t).toISOString();
@@ -1046,4 +1075,4 @@ if (require.main === module) main().catch(error => { console.error(error.message
 
 module.exports = {
   ticketOf, realMoneyPath,
-  executionOf, shadowOpen, shadowClose, shadowSummary, freshShadow, funnelCount, funnelSummary, createExchangeAutopilot, learnable, healthOf, applyHaltReset, freshState, makeGetJson, forwardEvidence, statusOf, loadState, saveState, parseArgs, DEFAULTS };
+  executionOf, shadowOpen, shadowClose, shadowSummary, freshShadow, funnelCount, funnelSummary, createExchangeAutopilot, learnable, signalOrder, healthOf, applyHaltReset, freshState, makeGetJson, forwardEvidence, statusOf, loadState, saveState, parseArgs, DEFAULTS };

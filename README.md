@@ -264,7 +264,8 @@ Each reading comes with plain-language notes you can check against the chart on 
   - **Dependence.** Crypto moves together, so one week's shorts across 16 coins are close to one observation, not 16. The interval comes from a **weekly block bootstrap**.
   - **Multiple testing.** 9 strategies × 2 tiers are judged at once (`RULES.familySize` = 18), so the interval that must clear zero is Bonferroni-corrected (about 99.7% for 18 tests). Every strategy added makes it stricter for all of them.
 - A gate opens only with 30+ out-of-sample trades over **12+ different weeks** and that corrected interval above zero, after all costs. A gate-approved strategy trades the normal book.
-- With `--learn`, an undecided strategy trades the tagged **learning book** as a forward test. Undecided means the plain weekly 95% interval still reaches above zero, or there are too few trades or weeks.
+- With `--learn`, an undecided strategy trades the tagged **learning book** as a forward test. Undecided means the plain weekly 95% interval still reaches above zero, or there are too few trades or weeks. A strategy with 300+ out-of-sample trades whose doubled-cost interval lies entirely below zero is retired from the learning book; a later retraining can bring it back.
+- One coin holds one position, so its strategies take turns in a fixed order: an open gate first, then this tier's sequential-gate candidates, then the filtered variants (most filters first), then the rest. A filtered variant no longer loses every coin to its own base strategy.
 - A strategy whose weekly 95% interval lies entirely below zero is proven to lose after costs and is not traded at all.
 
 **Sequential evidence gate (opt-in, `RULES.gateMode`):** the default stays `classic` (above). The `sequential` mode is a second way to open a gate, built to see a real edge without a looser error rate. Its rules were fixed on 24 Dec 2026, before any result:

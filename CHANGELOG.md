@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.45.0: the learning book stops starving its own candidates
+
+- **Signal order.** One coin holds one position, and the hourly strategies used to act first, so a 4h strategy, and a filtered variant against its own base, almost never got a coin. Since 24 Dec none of the four sequential-gate candidates had a forward trade. Now each coin's fresh signals compete in `signalOrder`: open gates, then this tier's candidates, then filtered variants (`FILTERED_OF`, most filters first), then the rest in their usual order. No parameter fitted.
+- **Retired from the learning book:** a strategy with `RULES.learnRetireTrades` (300) out-of-sample trades whose doubled-cost 95% interval lies entirely below zero. On 26 Dec this retires the 1h trend pullback in both tiers (training window: 2,798 trades, doubled-cost upper bounds -0.071R and -0.036R; live learning book: 191 trades, -12.7R), freeing margin that turned away about 10 signals a day. A retraining that passes the test brings it back.
+- Only the learning book changes. The evidence gate, `gateMode`, the gated book, `LIVE_LIMITS` and real money are untouched.
+
 ## 2.44.1: the daily report shows the sequential gate
 
 - `scripts/daily-report.js` adds a "Sequential gate" line: the registered candidates' forward trades, weeks and e-value against the bar, and whether the mode decides (it does not while `gateMode` is `'classic'`). Information only; no rule changed.
