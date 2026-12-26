@@ -1466,3 +1466,46 @@ test('entry funnel counts why signals did or did not trade, keeps 30 days, and n
   assert.equal(summary.nearest[0].tier, 'satellite');
   assert.ok(statusOf(fresh, { now: Date.parse('2026-12-21T00:00:00Z') }).entryFunnel, 'the public status carries the funnel');
 });
+
+test('signal order (26 Dec 2026): open gates, then sequential candidates, then filtered variants, then the rest', () => {
+  const { signalOrder } = require('../exchange-autopilot.js');
+  const entries = [['1', 'trend'], ['1', 'breakout'], ['4', 'trend4h'], ['4', 'emaCross4h'], ['4', 'trend4hCalm'], ['4', 'emaCross4hMood'], ['4', 'emaCross4hCrowd'], ['4', 'trend4hCalmCrowd']];
+  const names = order => order.map(([, name]) => name);
+  // No candidates and no open gate: filtered variants go first (deepest filter first), the rest keep their order.
+  assert.deepEqual(names(signalOrder(entries, {})), ['trend4hCalmCrowd', 'trend4hCalm', 'emaCross4hMood', 'emaCross4hCrowd', 'trend', 'breakout', 'trend4h', 'emaCross4h']);
+  // This tier's candidates beat everything but an open gate; another tier's candidates do not count.
+  const sequential = { candidates: [{ tier: 'satellite', strategy: 'trend4h' }, { tier: 'core', strategy: 'breakout' }] };
+  assert.deepEqual(names(signalOrder(entries, { tier: 'satellite', sequential })).slice(0, 2), ['trend4h', 'trend4hCalmCrowd']);
+  assert.deepEqual(names(signalOrder(entries, { tier: 'core', sequential })).slice(0, 2), ['breakout', 'trend4hCalmCrowd']);
+  const tierModel = { strategies: { emaCross4h: { gate: { open: true } } } };
+  assert.equal(names(signalOrder(entries, { tier: 'satellite', sequential, tierModel }))[0], 'emaCross4h', 'a proven strategy always goes first');
+  assert.equal(X.filterDepth('trend4hCalmCrowd'), 2);
+  assert.equal(X.filterDepth('trend'), 0);
+});
+
+test('the learning book retires a strategy whose doubled-cost interval lies below zero (26 Dec 2026)', () => {
+  const gate = { trades: 1503, weeks: 42, ci95: [-.16, .022], costs2x: { ci95: [-.243, -.071] } };
+  assert.equal(learnable({ gate }), false, 'the live 1h trend pullback of 26 Dec: retired');
+  assert.equal(learnable({ gate: { ...gate, trades: X.RULES.learnRetireTrades - 1 } }), true, 'too few out-of-sample trades: still undecided');
+  assert.equal(learnable({ gate: { ...gate, costs2x: { ci95: [-.18, .065] } } }), true, 'survives doubled costs: still learnable');
+  assert.equal(learnable({ gate: { trades: 400, weeks: 40, ci95: [-.2, .1] } }), true, 'no doubled-cost test: the old rule decides');
+});
+
+test('a sequential candidate on the 4h timeframe takes the coin before an hourly strategy', async () => {
+  const SLOW = { ...ALWAYS_LONG, label: 'Always long 4h (test)', timeframe: 4 };
+  const gate = { open: false, trades: 40, meanR: -.05, ci: [-.2, .1] };
+  const model = { trainedAt: 600 * H, strategies: { hourly: { params: {}, gate }, slow: { params: {}, gate } } };
+  const run = async sequential => {
+    let clock = 600 * H + 7 * 60000;
+    const fake = fakeExchange((s, t) => 100 + 2 * Math.sin(t / H / 4));
+    fake.now = () => clock;
+    const state = freshState();
+    state.model = model;
+    if (sequential) state.sequential = sequential;
+    const pilot = createExchangeAutopilot({ getJson: fake.getJson, now: () => clock, state, options: { symbols: ['AAA-USD'], learn: true, trainBars: 600, strategies: { hourly: ALWAYS_LONG, slow: SLOW } } });
+    await pilot.tick();
+    return Object.values(state.positions).map(p => p.strategy);
+  };
+  assert.deepEqual(await run({ registeredAt: new Date(0).toISOString(), candidates: [{ tier: 'core', strategy: 'slow' }] }), ['slow']);
+  assert.deepEqual(await run({ registeredAt: new Date(0).toISOString(), candidates: [] }), ['hourly'], 'no candidate: the usual order');
+});
